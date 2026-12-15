@@ -358,6 +358,7 @@
     '#endif',
     'varying vec3 vNor; varying vec3 vCol; varying vec3 vWorld;',
     'uniform vec3 uCam; uniform float uHi; uniform float uDim; uniform float uOpacity; uniform float uGlow; uniform float uTime;',
+    'uniform vec3 uHiColor;',
     'void main(){',
     '  vec3 N = normalize(vNor);',
     '  vec3 V = normalize(uCam - vWorld);',
@@ -372,7 +373,10 @@
     '  vec3 col = base * (0.30 + 0.72 * d1 + 0.20 * d2);',
     '  col += vec3(1.0, 0.98, 0.95) * spec * 0.32;',
     '  col += rim * mix(vec3(0.45, 0.85, 1.0), base, 0.5) * 0.50;',
-    '  col += base * (uHi * (0.34 + 0.14 * sin(uTime * 4.5)) + uGlow);',
+    '  float pulse = 0.72 + 0.28 * sin(uTime * 3.2);',
+    '  col += mix(base, uHiColor, 0.55) * uHi * pulse;',
+    '  col += uHiColor * uHi * rim * 0.85;',
+    '  col += base * uGlow;',
     '  col *= uDim;',
     '  gl_FragColor = vec4(col, uOpacity);',
     '}'
@@ -444,6 +448,7 @@
       prog: pm, aPos: gl.getAttribLocation(pm, 'aPos'), aNor: gl.getAttribLocation(pm, 'aNor'), aCol: gl.getAttribLocation(pm, 'aCol'),
       uModel: gl.getUniformLocation(pm, 'uModel'), uVP: gl.getUniformLocation(pm, 'uVP'), uNM: gl.getUniformLocation(pm, 'uNM'),
       uCam: gl.getUniformLocation(pm, 'uCam'), uHi: gl.getUniformLocation(pm, 'uHi'), uDim: gl.getUniformLocation(pm, 'uDim'),
+      uHiColor: gl.getUniformLocation(pm, 'uHiColor'),
       uOpacity: gl.getUniformLocation(pm, 'uOpacity'), uGlow: gl.getUniformLocation(pm, 'uGlow'), uTime: gl.getUniformLocation(pm, 'uTime')
     } : null;
     this.pPick = pp ? {
@@ -646,6 +651,14 @@
     this.labelsHidden = !v;
     if (this.labelsEl) this.labelsEl.classList.toggle('labels-hidden', !v);
   };
+  /* экранные координаты якоря части (CSS px внутри канваса) — для привязки карточки */
+  Renderer.prototype.getAnchorScreen = function (index) {
+    if (index < 0 || index >= this.parts.length || !this.vp) return null;
+    var rt = this.parts[index];
+    var pr = project(this.vp, rt.anchorWorld, this.cssW, this.cssH);
+    if (!pr) return null;
+    return { x: pr.x, y: pr.y, behind: pr.z > 1 };
+  };
   Renderer.prototype.setAutoRotate = function (v) { this.autoRotate = !!v; };
   Renderer.prototype.setExplode = function (v) { this.explodeGoal = Math.max(0, Math.min(1, v)); };
   Renderer.prototype.zoomBy = function (factor) { this.goal.zoom = Math.max(0.45, Math.min(2.2, this.goal.zoom * factor)); };
@@ -764,8 +777,11 @@
     var hi = 0, dim = 1, glow = def.glow || 0;
     if (def.glow) { hi = 0.2; dim = 1; }
     else if (this.selected === -1) { hi = 0; dim = 1; }
-    else if (this.selected === rt.index) { hi = 0.58; dim = 1; }
+    else if (this.selected === rt.index) { hi = 0.62; dim = 1; }
     else { hi = 0; dim = 0.5; }
+    /* подсветка — цветом самой части, не белым */
+    var hc = C(def.color || '#7cf29b');
+    gl.uniform3f(p.uHiColor, hc[0], hc[1], hc[2]);
     gl.uniform1f(p.uHi, hi); gl.uniform1f(p.uDim, dim);
     gl.uniform1f(p.uOpacity, rt.opacity); gl.uniform1f(p.uGlow, glow);
     var size = rt.buf.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;

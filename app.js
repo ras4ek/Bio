@@ -13,7 +13,7 @@
   }
 
   /* ---------- состояние и прогресс ---------- */
-  var state = { modelId: MODELS.length ? MODELS[0].id : null, selectedId: null, studied: {}, quizBest: 0, labels: true, autoRotate: true };
+  var state = { modelId: MODELS.length ? MODELS[0].id : null, selectedId: null, selectedIdx: -1, studied: {}, quizBest: 0, labels: true, autoRotate: true };
   function loadProgress() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
@@ -129,6 +129,58 @@
 
   /* ---------- карточка структуры ---------- */
   var sheetTimer = null;
+  var cardFollowRaf = null;
+
+  /* позиция карточки у выбранной части: якорь проецируется в экранные
+     координаты канваса, карточка ставится рядом с clamp-ом внутрь канваса */
+  function placeCardAtPart() {
+    var sheet = $('partSheet');
+    var wrap = $('canvasWrap');
+    if (!sheet || !wrap) return;
+    var renderer = window.__bioRenderer;
+    var idx = state.selectedIdx;
+    var w = wrap.clientWidth, h = wrap.clientHeight;
+    var cw = sheet.offsetWidth || 380, ch = sheet.offsetHeight || 300;
+
+    if (!renderer || !renderer.gl || idx < 0) { placeCardDefault(sheet, w, h); return; }
+    var a = renderer.getAnchorScreen(idx);
+    if (!a) { placeCardDefault(sheet, w, h); return; }
+
+    var margin = 14, gap = 18;
+    /* ставим карточку слева или справа от точки — где больше места */
+    var left;
+    if (a.x + gap + cw + margin <= w) left = a.x + gap;
+    else if (a.x - gap - cw - margin >= 0) left = a.x - gap - cw;
+    else left = Math.max(margin, Math.min(a.x - cw / 2, w - cw - margin));
+    var top = Math.max(margin, Math.min(a.y - ch / 2, h - ch - margin));
+    sheet.style.left = Math.round(left) + 'px';
+    sheet.style.top = Math.round(top) + 'px';
+    sheet.style.bottom = 'auto';
+  }
+
+  function placeCardDefault(sheet, w, h) {
+    /* фолбэк без 3D: у правого края, как раньше — снизу слева */
+    sheet.style.left = '14px';
+    sheet.style.top = 'auto';
+    sheet.style.bottom = '14px';
+  }
+
+  /* карточка следует за вращающейся частью — плавно, без дёрганья */
+  function startCardFollow() {
+    if (cardFollowRaf) return;
+    var last = 0;
+    function step(now) {
+      cardFollowRaf = null;
+      if (!$('partSheet') || !$('partSheet').classList.contains('is-open')) return;
+      if (now - last > 66) { last = now; placeCardAtPart(); }
+      cardFollowRaf = requestAnimationFrame(step);
+    }
+    cardFollowRaf = requestAnimationFrame(step);
+  }
+
+  function stopCardFollow() {
+    if (cardFollowRaf) { cancelAnimationFrame(cardFollowRaf); cardFollowRaf = null; }
+  }
 
   function sheetHide() {
     var sheet = $('partSheet');
@@ -137,6 +189,7 @@
     sheet.classList.remove('is-open');
     sheet.setAttribute('aria-hidden', 'true');
     if (wrap) wrap.classList.remove('sheet-open');
+    stopCardFollow();
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(function () { sheet.hidden = true; }, 320);
   }
@@ -149,8 +202,13 @@
     sheet.hidden = false;
     sheet.setAttribute('aria-hidden', 'false');
     if (wrap) wrap.classList.add('sheet-open');
+    placeCardAtPart();
     requestAnimationFrame(function () {
-      requestAnimationFrame(function () { sheet.classList.add('is-open'); });
+      requestAnimationFrame(function () {
+        sheet.classList.add('is-open');
+        placeCardAtPart();
+        startCardFollow();
+      });
     });
   }
 
@@ -171,6 +229,8 @@
     var idx = -1;
     for (var i = 0; i < parts.length; i++) if (parts[i].id === part.id) { idx = i; break; }
     var studied = !!state.studied[state.modelId + ':' + part.id];
+    var sheet = $('partSheet');
+    if (sheet) sheet.style.setProperty('--pc', part.color || '#7cf29b');
     body.innerHTML =
       '<div class="ps-head">' +
         '<span class="info-kicker" style="--c:' + part.color + '"><i></i>' + esc(part.tag || 'Структура') + '</span>' +
@@ -199,9 +259,10 @@
   }
 
   /* ---------- выбор структуры ---------- */
-  function onSelect(part) {
+  function onSelect(part, index) {
     if (part && part.learnable !== false) {
       state.selectedId = part.id;
+      state.selectedIdx = (typeof index === 'number') ? index : -1;
       var key = state.modelId + ':' + part.id;
       var isNew = !state.studied[key];
       if (isNew) {
@@ -258,11 +319,20 @@
     var m = null;
     for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) m = MODELS[i];
     if (!m) return;
-    state.modelId = id; state.selectedId = null;
+    state.modelId = id; state.selectedId = null; state.selectedIdx = -1;
     var renderer = window.__bioRenderer;
+    var wrap = $('canvasWrap');
     if (renderer && renderer.gl) {
-      renderer.setModel(m, builtById[id].parts);
-      renderer.setLabelsVisible(state.labels);
+      /* плавная смена модели: лёгкий fade канваса на время пересборки сцены */
+      var doSwitch = function () {
+        renderer.setModel(m, builtById[id].parts);
+        renderer.setLabelsVisible(state.labels);
+        if (wrap) wrap.classList.remove('is-fading');
+      };
+      if (wrap) {
+        wrap.classList.add('is-fading');
+        setTimeout(doSwitch, 190);
+      } else doSwitch();
     }
     renderModelHeader();
     syncTabs();
@@ -512,6 +582,7 @@
       sheetEl.addEventListener('click', function (e) {
         if (e.target.closest('[data-ps-close]')) {
           var r = window.__bioRenderer;
+          state.selectedIdx = -1;
           if (r && r.gl) r.select(-1, true);
           else onSelect(null);
           return;
@@ -534,6 +605,9 @@
     renderChips();
     renderInfo(null);
     updateProgressUI();
+
+    /* онбординг 3D-лаборатории: один раз, флаг в localStorage */
+    initOnboarding();
 
     /* подсветка текущего раздела в меню */
     var navLinks = document.querySelectorAll('.main-nav a');
@@ -583,6 +657,63 @@
     }
   }
 
+  /* ---------- онбординг 3D-лаборатории ---------- */
+  var ONBOARD_KEY = 'biolab.onboard.v1';
+  var ONBOARD_STEPS = [
+    { ico: '🖐', title: 'Покрути модель', text: 'Потяни мышкой или пальцем — модель вращается. Колесо или щипок меняют масштаб.' },
+    { ico: '👆', title: 'Тапни на часть', text: 'Нажми на любую часть модели или её подпись — откроется карточка с описанием.' },
+    { ico: '🧩', title: 'Разобрать по частям', text: 'Ползунок «Разобрать по частям» раздвигает модель — видно, что внутри.' }
+  ];
+  function initOnboarding() {
+    var wrap = $('canvasWrap');
+    if (!wrap) return;
+    var seen = false;
+    try { seen = localStorage.getItem(ONBOARD_KEY) === '1'; } catch (e) {}
+    if (seen) return;
+    var tip = document.createElement('div');
+    tip.className = 'lab-onboard';
+    tip.setAttribute('role', 'dialog');
+    tip.setAttribute('aria-label', 'Как пользоваться 3D-лабораторией');
+    var stepsHtml = ONBOARD_STEPS.map(function (s, i) {
+      return '<div class="onb-step"><span class="onb-num">' + (i + 1) + '</span>' +
+        '<span class="onb-ico">' + s.ico + '</span>' +
+        '<span class="onb-copy"><b>' + esc(s.title) + '</b>' + esc(s.text) + '</span></div>';
+    }).join('');
+    tip.innerHTML = '<div class="onb-card">' + stepsHtml +
+      '<button type="button" class="btn btn-primary btn-small onb-ok">Понятно</button></div>';
+    wrap.appendChild(tip);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { tip.classList.add('is-show'); }); });
+    tip.addEventListener('click', function (e) {
+      if (!e.target.closest('.onb-ok')) return;
+      tip.classList.remove('is-show');
+      try { localStorage.setItem(ONBOARD_KEY, '1'); } catch (err) {}
+      setTimeout(function () { tip.remove(); }, 380);
+    });
+  }
+
+  /* ---------- «С чего начать»: подсветка активного шага ---------- */
+  function highlightNextRouteStep() {
+    var cards = document.querySelectorAll('.route-card');
+    if (cards.length < 3) return;
+    var course = null, lab = null;
+    try {
+      var rawCourse = localStorage.getItem('biolab.course.v1');
+      if (rawCourse) course = JSON.parse(rawCourse);
+      var rawLab = localStorage.getItem('biolab.progress.v1');
+      if (rawLab) lab = JSON.parse(rawLab);
+    } catch (e) {}
+    var lessonsDone = course && course.lessons && Object.keys(course.lessons).length > 0;
+    var labDone = lab && lab.parts && Object.keys(lab.parts).length > 0;
+    var examDone = !!(course && course.exam && course.exam.passed);
+    var active = examDone ? 2 : (labDone ? 2 : (lessonsDone ? 1 : 0));
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.toggle('is-next', i === active);
+      if (i < active) cards[i].classList.add('is-done');
+    }
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', highlightNextRouteStep);
+  else highlightNextRouteStep();
 })();
