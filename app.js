@@ -626,14 +626,29 @@
           var link = navMap[entry.target.id];
           if (!link) continue;
           if (entry.isIntersecting) {
-            for (var key in navMap) navMap[key].classList.remove('is-active');
-            link.classList.add('is-active');
+            for (var key in navMap) navMap[key].classList.remove('is-active', 'is-current');
+            link.classList.add('is-active', 'is-current');
           } else {
-            link.classList.remove('is-active');
+            link.classList.remove('is-active', 'is-current');
           }
         }
       }, { rootMargin: '-38% 0px -55% 0px', threshold: 0 });
       for (var key2 in navMap) navSpy.observe(document.getElementById(key2));
+    }
+
+    /* кнопка «наверх»: плавное появление после прокрутки */
+    var toTop = document.getElementById('toTop');
+    if (toTop) {
+      var syncToTop = function () {
+        var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+        toTop.classList.toggle('is-show', y > 480);
+      };
+      window.addEventListener('scroll', syncToTop, { passive: true });
+      syncToTop();
+      toTop.addEventListener('click', function () {
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+      });
     }
 
     /* появление блоков при скролле */
