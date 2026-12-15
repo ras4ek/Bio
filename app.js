@@ -76,6 +76,12 @@
     if (pt) pt.textContent = TOTAL;
     if (ring) ring.style.setProperty('--p', pct);
     if (pill) pill.setAttribute('aria-label', 'Изучено ' + done + ' из ' + TOTAL + ' структур');
+
+    window.__bioTotal = TOTAL;
+    window.__bioLabProgress = { done: done, total: TOTAL };
+    try {
+      document.dispatchEvent(new CustomEvent('biolab:lab-progress', { detail: { done: done, total: TOTAL } }));
+    } catch (err) {}
     var tabs = $('modelTabs');
     if (tabs) {
       var btns = tabs.querySelectorAll('.model-tab');
@@ -218,7 +224,10 @@
     { emoji: '🏎️', color: '#22d3ee', title: 'Импульс быстрее автомобиля', text: 'В миелиновых волокнах нервный импульс летит со скоростью до 120 м/с — это больше 400 км/ч. Сигнал от мозга до пальцев ног доходит примерно за 0,02 секунды.' },
     { emoji: '🦠', color: '#a3e635', title: 'Бактерий в нас — как наших клеток', text: 'В теле взрослого человека около 30–40 триллионов бактериальных клеток — примерно столько же, сколько собственных. Большинство из них живёт в кишечнике и помогает переваривать пищу.' },
     { emoji: '🧫', color: '#c084fc', title: 'Вирус без собственного хозяйства', text: 'У бактериофага нет рибосом и обмена веществ: вне клетки он не размножается. Всё необходимое для производства копий он берёт у бактерии-хозяина.' },
-    { emoji: '🧠', color: '#fbbf24', title: 'Аксон длиной больше метра', text: 'Некоторые аксоны тянутся от спинного мозга до мышц стопы. Это самые длинные клетки человека — их длина может превышать метр.' }
+    { emoji: '🧠', color: '#fbbf24', title: 'Аксон длиной больше метра', text: 'Некоторые аксоны тянутся от спинного мозга до мышц стопы. Это самые длинные клетки человека — их длина может превышать метр.' },
+    { emoji: '🌿', color: '#4ade80', title: 'Хлоропласты когда-то были бактериями', text: 'Как и митохондрии, хлоропласты произошли от древних бактерий, поселившихся внутри клетки-хозяина. У них есть своя кольцевая ДНК и рибосомы, а передаются они потомству только по материнской линии.' },
+    { emoji: '🌸', color: '#f472b6', title: 'Цветок — это изменённый побег', text: 'Чашелистики, лепестки, тычинки и пестик — видоизменённые листья. После двойного оплодотворения завязь становится плодом, а семязачатки — семенами. Поэтому яблоко и помидор — разросшиеся части цветка.' },
+    { emoji: '🪴', color: '#fb7185', title: 'Самый большой цветок пахнет падалью', text: 'Раффлезия Арнольда раскрывается почти на метр в диаметре и весит до 10 килограммов. Собственных листьев и стебля у неё нет: она паразитирует на лиане, а мух приманивает запахом гниющего мяса.' }
   ];
   function renderFacts() {
     var host = $('factsGrid');
@@ -344,6 +353,10 @@
     renderFacts();
     renderQuiz();
 
+    var sm = $('statModels'), ss = $('statStructures');
+    if (sm) sm.textContent = MODELS.length;
+    if (ss) ss.textContent = TOTAL;
+
     var hint = $('stageHint');
     if (hint && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       hint.textContent = 'Крути пальцем · щипок — масштаб';
@@ -391,6 +404,37 @@
     });
     $('zoomIn').addEventListener('click', function () { if (renderer && renderer.gl) renderer.zoomBy(0.85); });
     $('zoomOut').addEventListener('click', function () { if (renderer && renderer.gl) renderer.zoomBy(1.18); });
+
+    /* полноэкранный режим 3D */
+    var fsBtn = $('btnFullscreen');
+    var stageCard = $('stageCard');
+    function syncFullscreen() {
+      var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!fsBtn) return;
+      var span = fsBtn.querySelector('span');
+      if (span) span.textContent = on ? 'Выйти' : 'Экран';
+      fsBtn.classList.toggle('is-on', on);
+    }
+    if (fsBtn && stageCard) {
+      fsBtn.addEventListener('click', function () {
+        var isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        if (isFull) {
+          var exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) exit.call(document);
+          return;
+        }
+        var req = stageCard.requestFullscreen || stageCard.webkitRequestFullscreen;
+        if (!req) { showToast('Полноэкранный режим не поддерживается браузером.'); return; }
+        try {
+          var p = req.call(stageCard);
+          if (p && p.catch) p.catch(function () { showToast('Не удалось открыть модель на весь экран.'); });
+        } catch (err) {
+          showToast('Не удалось открыть модель на весь экран.');
+        }
+      });
+      document.addEventListener('fullscreenchange', syncFullscreen);
+      document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    }
 
     var range = $('explodeRange');
     function onExplodeInput() {

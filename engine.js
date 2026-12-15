@@ -300,11 +300,47 @@
     return this;
   };
 
+  /* «коробочка» со сглаженными углами — для растительной клетки */
+  function primSuperEllipsoid(radii, e1, e2, seg, rings) {
+    seg = seg || 30; rings = rings || 22;
+    e1 = e1 === undefined ? 0.6 : e1; e2 = e2 === undefined ? 0.6 : e2;
+    var rx = radii[0], ry = radii[1], rz = radii[2];
+    function spow(v, e) { return (v < 0 ? -1 : 1) * Math.pow(Math.abs(v), e); }
+    function P3(th, ph) {
+      var ct = spow(Math.cos(th), e1), st = spow(Math.sin(th), e1);
+      var cp = spow(Math.cos(ph), e2), sp = spow(Math.sin(ph), e2);
+      return [rx * ct * cp, ry * st, rz * ct * sp];
+    }
+    var pos = [], nor = [], idx = [], eps = 0.004;
+    for (var i = 0; i <= rings; i++) {
+      var th = -PI / 2 + i / rings * PI;
+      for (var j = 0; j <= seg; j++) {
+        var ph = j / seg * 2 * PI;
+        var p = P3(th, ph);
+        var pT = P3(th + eps, ph), pT0 = P3(th - eps, ph), pP = P3(th, ph + eps), pP0 = P3(th, ph - eps);
+        var dT = [pT[0] - pT0[0], pT[1] - pT0[1], pT[2] - pT0[2]];
+        var dP = [pP[0] - pP0[0], pP[1] - pP0[1], pP[2] - pP0[2]];
+        var n = cross3(dP, dT), l = Math.hypot(n[0], n[1], n[2]);
+        if (l < 1e-7) { n = [p[0] / (rx * rx), p[1] / (ry * ry), p[2] / (rz * rz)]; l = Math.hypot(n[0], n[1], n[2]) || 1; }
+        n = [n[0] / l, n[1] / l, n[2] / l];
+        if (n[0] * p[0] + n[1] * p[1] + n[2] * p[2] < 0) n = [-n[0], -n[1], -n[2]];
+        pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]);
+      }
+    }
+    var row = seg + 1;
+    for (i = 0; i < rings; i++) for (j = 0; j < seg; j++) {
+      var a = i * row + j, b = a + 1, c = a + row, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    return { pos: pos, nor: nor, idx: idx };
+  }
+
   var P = {
     sphere: primSphere,
     cylinder: primCylinder,
     tube: primTube,
-    smooth: smoothPath
+    smooth: smoothPath,
+    superellipsoid: primSuperEllipsoid
   };
 
   /* ---------- шейдеры ---------- */

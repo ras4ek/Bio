@@ -743,12 +743,429 @@
     return { parts: parts, animate: function () {} };
   }
 
+  /* ================= РАСТИТЕЛЬНАЯ КЛЕТКА ================= */
+  function buildPlantCell() {
+    var parts = [];
+    var vacC = [0.15, 0.08, -0.05];
+
+    /* клеточная стенка */
+    var wallB = new MB();
+    wallB.add(P.superellipsoid([2.2, 2.06, 2.2], 0.42, 0.42, 42, 28), C('#9ccc65'));
+    parts.push({
+      id: 'pwall', name: 'Клеточная стенка', label: 'Клеточная стенка', tag: 'Жёсткая оболочка', color: '#9ccc65',
+      opacity: 0.19, transparent: true, pickable: false, anchor: [1.6, 1.52, 1.3],
+      desc: 'Плотный слой из целлюлозы снаружи мембраны. Придаёт клетке форму, защищает её и выдерживает давление изнутри.',
+      func: 'Механическая опора и защита клетки.',
+      fact: 'Клеточная стенка растений состоит в основном из целлюлозы — самого распространённого органического вещества на Земле.',
+      builder: wallB
+    });
+
+    /* мембрана */
+    var memB = new MB();
+    memB.add(P.superellipsoid([2.04, 1.9, 2.04], 0.5, 0.5, 38, 26), C('#2dd4bf'));
+    parts.push({
+      id: 'pmembrane', name: 'Плазматическая мембрана', label: 'Мембрана', tag: 'Полупроницаемый барьер', color: '#2dd4bf',
+      opacity: 0.13, transparent: true, pickable: false, anchor: [-1.45, 1.42, 1.22],
+      desc: 'Тонкая липидная оболочка под клеточной стенкой. Избирательно пропускает воду и вещества, поддерживает связь клетки со средой.',
+      func: 'Транспорт веществ и граница клетки.',
+      fact: 'Мембрана растительной клетки прижата к стенке, а у животной клетки стенки нет вовсе.',
+      builder: memB
+    });
+
+    /* центральная вакуоль */
+    var vacB = new MB();
+    vacB.add(P.superellipsoid([1.34, 1.2, 1.34], 0.55, 0.55, 34, 24), C('#38bdf8'));
+    parts.push({
+      id: 'vacuole', name: 'Центральная вакуоль', label: 'Вакуоль', tag: 'Резервуар клетки', color: '#38bdf8',
+      position: vacC.slice(), opacity: 0.22, transparent: true, pickable: false, anchor: [1.0, 0.95, 0.9],
+      explode: [0.55, 0.35, 0.35],
+      desc: 'Огромный пузырёк с клеточным соком, заполненный водой, сахарами, солями и пигментами. Занимает до 90% объёма зрелой растительной клетки.',
+      func: 'Запас воды и веществ, тургорное давление.',
+      fact: 'Именно давление вакуоли делает травянистые растения упругими: потеря воды — и клетки теряют тургор, листья вянут.',
+      builder: vacB
+    });
+
+    /* ядро */
+    var nucB = new MB();
+    nucB.add(P.sphere(0.54, 26, 18), C('#a78bfa'));
+    nucB.add(P.sphere(0.19, 14, 10), C('#f0abfc'), { position: [0.16, 0.12, 0.2] });
+    parts.push({
+      id: 'pnucleus', name: 'Ядро', label: 'Ядро', tag: 'Управляющий центр', color: '#a78bfa',
+      position: [-1.42, -1.02, 0.62], anchor: [0.05, 0.56, 0.16], explode: [-0.65, -0.7, 0.5],
+      desc: 'Хранит ДНК и управляет работой клетки. У растительной клетки ядро обычно оттеснено к краю большой вакуолью.',
+      func: 'Хранение наследственной информации и регуляция.',
+      fact: 'В клетках растений ядро часто выглядит как прозрачный «пузырёк» у стенки — вакуоль занимает почти всё место.',
+      builder: nucB
+    });
+
+    /* хлоропласты */
+    var chB = new MB();
+    var lens = new MB();
+    lens.add(P.sphere([0.62, 0.24, 0.39], 24, 14), C('#4ade80'));
+    for (var gi = -2; gi <= 2; gi++) {
+      lens.add(P.sphere([0.11, 0.035, 0.13], 10, 7), C('#15803d'), { position: [gi * 0.2, 0.2, gi % 2 ? 0.1 : -0.08] });
+    }
+    var chPos = [
+      { p: [1.45, 0.95, 0.62], r: [0.2, 0.7, 0.1] },
+      { p: [-0.9, 1.38, -0.78], r: [-0.3, -0.4, 0.5] },
+      { p: [0.2, -1.38, 1.18], r: [0.5, 0.2, -0.4] },
+      { p: [1.5, -0.72, -1.0], r: [0.1, -0.8, 0.6] },
+      { p: [-1.62, 0.3, -0.9], r: [0.7, 0.3, 0.2] },
+      { p: [0.8, 1.42, -1.08], r: [-0.4, 0.9, -0.2] },
+      { p: [-0.6, -1.45, -0.9], r: [0.3, -0.3, 0.8] }
+    ];
+    for (var ci = 0; ci < chPos.length; ci++) {
+      chB.append(lens, { position: chPos[ci].p, rotation: chPos[ci].r });
+    }
+    parts.push({
+      id: 'chloroplast', name: 'Хлоропласты', label: 'Хлоропласты', tag: 'Фотосинтез', color: '#4ade80',
+      anchor: [1.35, 1.12, 0.85], explode: [0.7, 0.55, 0.5],
+      desc: 'Зелёные органоиды с двойной мембраной и стопками тилакоидов — гран. Здесь идёт фотосинтез: из воды и углекислого газа образуется глюкоза.',
+      func: 'Фотосинтез — превращение света в энергию сахаров.',
+      fact: 'В одной клетке листа может быть 50 и больше хлоропластов. Зелёный цвет им придаёт хлорофилл.',
+      builder: chB
+    });
+
+    /* митохондрии */
+    var mitB = new MB();
+    var mitoPos = [[-0.55, 1.25, 1.1], [1.15, -1.25, 0.72], [-1.3, 0.75, -1.15]];
+    for (var mi = 0; mi < mitoPos.length; mi++) {
+      mitB.append(capsuleMB([-0.2, 0, 0], [0.2, 0, 0], 0.16, C('#fb923c'), 14), { position: mitoPos[mi], rotation: [mi * 0.8, mi * 1.1, 0.4], scale: [1, 1, 1] });
+    }
+    parts.push({
+      id: 'pmito', name: 'Митохондрии', label: 'Митохондрии', tag: 'Энергия клетки', color: '#fb923c',
+      anchor: [1.15, -1.05, 0.9], explode: [0.9, -0.6, 0.4],
+      desc: 'Органоиды клеточного дыхания. Как и у животной клетки, они синтезируют АТФ, но у растений работают вместе с хлоропластами.',
+      func: 'Синтез АТФ — энергии для реакций клетки.',
+      fact: 'Ночью, когда фотосинтез не идёт, растение тоже дышит — поглощает кислород и выделяет углекислый газ.',
+      builder: mitB
+    });
+
+    /* аппарат Гольджи */
+    var golB = new MB(), golStack = new MB();
+    for (var g = 0; g < 4; g++) {
+      var arc = [], R = 0.42 - g * 0.05;
+      for (var a = 0; a <= 20; a++) {
+        var aa = -0.5 + (a / 20) * 2.2;
+        arc.push([R * Math.cos(aa), R * Math.sin(aa), (g - 1.5) * 0.09]);
+      }
+      golStack.add(P.tube(arc, 0.055, 8, { caps: true }), mixHex('#fbbf24', '#f97316', g / 3));
+    }
+    golB.append(golStack, { position: [1.15, -1.1, -0.78], rotation: [0.3, -0.6, 0.2], scale: [1, 0.9, 0.6] });
+    golB.add(P.sphere(0.06, 8, 6), C('#fbbf24'), { position: [1.5, -1.2, -0.6] });
+    golB.add(P.sphere(0.05, 8, 6), C('#fde68a'), { position: [0.85, -1.3, -0.62] });
+    parts.push({
+      id: 'pgolgi', name: 'Аппарат Гольджи', label: 'Аппарат Гольджи', tag: 'Сортировка веществ', color: '#fbbf24',
+      anchor: [1.15, -0.92, -0.45], explode: [1.1, -0.9, -0.7],
+      desc: 'Стопка мембранных цистерн, которая дорабатывает и упаковывает белки. У растений особенно активен при росте клеточной стенки.',
+      func: 'Упаковка веществ и сборка компонентов стенки.',
+      fact: 'Часть веществ Гольджи у растений идёт на построение целлюлозной стенки — животная клетка этого не делает.',
+      builder: golB
+    });
+
+    return { parts: parts, animate: function () {} };
+  }
+
+  /* ================= ХЛОРОПЛАСТ ================= */
+  function buildChloroplast() {
+    var parts = [];
+
+    var envB = new MB();
+    envB.add(P.sphere([1.62, 0.74, 1.06], 36, 22), C('#4ade80'));
+    envB.add(P.sphere([1.46, 0.62, 0.94], 32, 20), C('#22c55e'));
+    parts.push({
+      id: 'chenvelope', name: 'Оболочка хлоропласта', label: 'Двойная мембрана', tag: 'Две мембраны', color: '#4ade80',
+      opacity: 0.17, transparent: true, pickable: false, anchor: [1.1, 0.6, 0.72],
+      desc: 'Хлоропласт окружён двумя мембранами: наружной и внутренней. Внутри находится строма — вязкая среда с ферментами и ДНК.',
+      func: 'Отделяет хлоропласт от цитоплазмы и регулирует обмен веществ.',
+      fact: 'Двойная мембрана — след симбиотического происхождения хлоропластов от древних цианобактерий.',
+      builder: envB
+    });
+
+    var stacks = [
+      { x: -1.02, z: 0.24 }, { x: -0.48, z: -0.44 }, { x: 0.02, z: 0.42 },
+      { x: 0.52, z: -0.22 }, { x: 1.0, z: 0.3 }, { x: 0.22, z: -0.58 }
+    ];
+    var granaB = new MB();
+    var cols = [C('#15803d'), C('#16a34a'), C('#22c55e'), C('#4ade80')];
+    for (var s = 0; s < stacks.length; s++) {
+      for (var d = 0; d < 5; d++) {
+        var y = -0.16 + d * 0.075;
+        granaB.add(P.cylinder([stacks[s].x, y, stacks[s].z], [stacks[s].x, y + 0.045, stacks[s].z], 0.165, 0.165, 16, true), cols[(s + d) % 4]);
+      }
+    }
+    parts.push({
+      id: 'grana', name: 'Граны (тилакоиды)', label: 'Граны', tag: 'Стопки тилакоидов', color: '#22c55e',
+      anchor: [1.0, 0.34, 0.44],
+      desc: 'Стопки уплощённых мембранных мешочков — тилакоидов. В их мембранах находятся хлорофилл и белки световой фазы фотосинтеза.',
+      func: 'Улавливание света и синтез АТФ и НАДФ·Н.',
+      fact: 'Общая площадь тилакоидных мембран в одном хлоропласте может достигать 60 мкм² — это огромная «солнечная батарея».',
+      builder: granaB
+    });
+
+    var lamB = new MB();
+    for (var l = 0; l < stacks.length - 1; l++) {
+      var a = stacks[l], b2 = stacks[l + 1];
+      var pts = [
+        [a.x, -0.02, a.z],
+        [(a.x + b2.x) / 2, 0.06, (a.z + b2.z) / 2 + 0.08],
+        [b2.x, -0.02, b2.z]
+      ];
+      lamB.add(P.tube(P.smooth(pts, 5), 0.026, 6, { caps: true }), C('#86efac'));
+    }
+    lamB.add(P.tube(P.smooth([[stacks[2].x, 0.0, stacks[2].z], [0.3, 0.14, -0.1], [stacks[5].x, 0.0, stacks[5].z]], 5), 0.024, 6, { caps: true }), C('#86efac'));
+    parts.push({
+      id: 'lamellae', name: 'Ламеллы (тилакоиды стромы)', label: 'Ламеллы', tag: 'Связи гран', color: '#86efac',
+      anchor: [0.35, 0.16, 0.02],
+      desc: 'Тонкие мембранные трубочки, соединяющие отдельные граны в единую систему. По ним передаются электроны и протоны.',
+      func: 'Связывает граны и объединяет внутреннее пространство тилакоидов.',
+      fact: 'Ламеллы пронизывают всю строму, поэтому хлоропласт работает как одна большая мембранная сеть.',
+      builder: lamB
+    });
+
+    var starchB = new MB();
+    starchB.add(P.sphere([0.2, 0.15, 0.17], 16, 11), C('#f1f5f9'), { position: [-0.92, -0.22, -0.42] });
+    starchB.add(P.sphere([0.16, 0.13, 0.15], 14, 10), C('#e2e8f0'), { position: [0.78, 0.28, -0.5] });
+    parts.push({
+      id: 'starch', name: 'Крахмальные зёрна', label: 'Крахмал', tag: 'Запас сахара', color: '#f1f5f9',
+      anchor: [-0.86, -0.1, -0.34],
+      desc: 'В строме откладывается крахмал — запасной углевод, который образуется из глюкозы после фотосинтеза.',
+      func: 'Запас энергии и углеводов.',
+      fact: 'Днём хлоропласт накапливает крахмал, а ночью растение разбирает его на сахара и разносит по клеткам.',
+      builder: starchB
+    });
+
+    var dnaB = new MB();
+    var loop = [];
+    for (var i = 0; i < 34; i++) {
+      var u = i / 34 * Math.PI * 2;
+      loop.push([0.92 + 0.17 * Math.cos(u), 0.2 + 0.1 * Math.sin(u * 2), -0.34 + 0.13 * Math.sin(u)]);
+    }
+    dnaB.add(P.tube(loop, 0.022, 6, { closed: true }), C('#f472b6'));
+    parts.push({
+      id: 'cdna', name: 'ДНК хлоропласта', label: 'ДНК пластиды', tag: 'Собственный геном', color: '#f472b6',
+      anchor: [0.92, 0.36, -0.2],
+      desc: 'Кольцевая молекула ДНК, лежащая прямо в строме. Хлоропласт частично сам управляет своими белками.',
+      func: 'Хранение генов фотосинтеза и белков пластиды.',
+      fact: 'ДНК хлоропластов наследуется только по материнской линии — поэтому по ней изучают родство растений.',
+      builder: dnaB
+    });
+
+    return { parts: parts, animate: function () {} };
+  }
+
+  /* ================= ЦВЕТОК ================= */
+  function buildFlower() {
+    var parts = [];
+
+    function petalPoint(cfg, u, v) {
+      var uu = Math.max(0, Math.min(1, u));
+      var wp = Math.sin(Math.PI * Math.pow(uu, 0.8)) * cfg.halfW;
+      var r = cfg.r0 + uu * cfg.len;
+      var x = v * wp;
+      var y = cfg.baseY + cfg.rise * uu + cfg.curve * uu * uu + cfg.cup * v * v * wp;
+      var dx = Math.sin(cfg.angle), dz = Math.cos(cfg.angle);
+      var lx = Math.cos(cfg.angle), lz = -Math.sin(cfg.angle);
+      return [dx * r + lx * x, y, dz * r + lz * x];
+    }
+
+    function addPetalSheet(mb, cfg) {
+      var nU = cfg.nU || 14, nV = cfg.nV || 10;
+      var pos = [], nor = [], col = [], idx = [];
+      var e = 0.004, i, j;
+      for (i = 0; i <= nU; i++) {
+        var u = i / nU;
+        for (j = 0; j <= nV; j++) {
+          var v = j / nV * 2 - 1;
+          var p = petalPoint(cfg, u, v);
+          var pu = petalPoint(cfg, u + e, v), pv = petalPoint(cfg, u, v + e);
+          var du = [pu[0] - p[0], pu[1] - p[1], pu[2] - p[2]];
+          var dv = [pv[0] - p[0], pv[1] - p[1], pv[2] - p[2]];
+          var n = E.math.cross3(du, dv);
+          var l = Math.hypot(n[0], n[1], n[2]) || 1;
+          n = [n[0] / l, n[1] / l, n[2] / l];
+          pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]);
+          var c = mixC(cfg.c0, cfg.c1, Math.min(1, u * 1.1));
+          c = mixC(c, cfg.c2, Math.abs(v) * Math.abs(v) * 0.5 + u * u * 0.1);
+          col.push(c[0], c[1], c[2]);
+        }
+      }
+      var row = nV + 1, vc = pos.length / 3;
+      for (i = 0; i < nU; i++) {
+        for (j = 0; j < nV; j++) {
+          var a = i * row + j, b = a + 1, cI = a + row, d = cI + 1;
+          idx.push(a, b, cI, b, d, cI);
+        }
+      }
+      var base = vc;
+      for (i = 0; i < vc * 3; i++) pos.push(pos[i]);
+      for (i = 0; i < vc * 3; i++) nor.push(-nor[i]);
+      for (i = 0; i < vc; i++) col.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
+      for (i = 0; i < nU; i++) {
+        for (j = 0; j < nV; j++) {
+          var a2 = base + i * row + j, b2 = a2 + 1, c2 = a2 + row, d2 = c2 + 1;
+          idx.push(a2, c2, b2, b2, c2, d2);
+        }
+      }
+      mb.add({ pos: pos, nor: nor, idx: idx, colors: col }, null);
+    }
+
+    /* цветоножка, цветоложе, листья */
+    var stemB = new MB();
+    stemB.add(P.cylinder([0, -2.5, 0], [0, -0.78, 0], 0.075, 0.1, 16, true), C('#4d7c0f'));
+    stemB.add(P.sphere([0.44, 0.24, 0.44], 22, 14), C('#65a30d'), { position: [0, -0.74, 0] });
+    addPetalSheet(stemB, {
+      angle: 2.2, len: 0.9, halfW: 0.21, r0: 0.05, baseY: -1.5, rise: 0.44, curve: -0.2, cup: 0.1,
+      c0: C('#3f6212'), c1: C('#65a30d'), c2: C('#a3e635')
+    });
+    addPetalSheet(stemB, {
+      angle: -2.35, len: 0.72, halfW: 0.18, r0: 0.05, baseY: -1.95, rise: 0.34, curve: -0.16, cup: 0.1,
+      c0: C('#3f6212'), c1: C('#4d7c0f'), c2: C('#84cc16')
+    });
+    parts.push({
+      id: 'pedicel', name: 'Цветоножка и цветоложе', label: 'Цветоножка', tag: 'Опора цветка', color: '#84cc16',
+      anchor: [0.55, -1.32, 0.16],
+      desc: 'Цветоножка — стебелёк, на котором держится цветок. Её расширенный конец — цветоложе — служит основанием, к которому крепятся чашелистики, лепестки, тычинки и пестик.',
+      func: 'Держит цветок и подводит к нему воду и питательные вещества.',
+      fact: 'Цветок — это укороченный видоизменённый побег, а все его части в процессе эволюции произошли из листьев.',
+      builder: stemB
+    });
+
+    /* чашелистики */
+    var sepalB = new MB();
+    for (var s = 0; s < 5; s++) {
+      addPetalSheet(sepalB, {
+        angle: s / 5 * Math.PI * 2 + 0.3, len: 0.84, halfW: 0.25, r0: 0.22, baseY: -0.7,
+        rise: 0.22, curve: -0.5, cup: 0.1,
+        c0: C('#365314'), c1: C('#4d7c0f'), c2: C('#84cc16')
+      });
+    }
+    parts.push({
+      id: 'sepals', name: 'Чашелистики', label: 'Чашелистики', tag: 'Защита бутона', color: '#65a30d',
+      anchor: [0, -1.02, 1.02],
+      desc: 'Зелёные листовидные пластинки, образующие чашечку. Пока цветок закрыт, они защищают нераскрывшийся бутон от повреждений и высыхания.',
+      func: 'Защита бутона; иногда помогают фотосинтезу.',
+      fact: 'У многих растений чашелистики опадают, когда цветок раскрывается, а у некоторых (например, у розы) остаются.',
+      builder: sepalB
+    });
+
+    /* лепестки */
+    var petalB = new MB();
+    for (var p = 0; p < 5; p++) {
+      addPetalSheet(petalB, {
+        angle: p / 5 * Math.PI * 2, len: 1.3, halfW: 0.52, r0: 0.2, baseY: -0.55,
+        rise: 0.62, curve: -0.54, cup: 0.26,
+        c0: C('#fdf2f8'), c1: C('#ec4899'), c2: C('#f9a8d4')
+      });
+    }
+    parts.push({
+      id: 'petals', name: 'Лепестки (венчик)', label: 'Лепестки', tag: 'Привлечение опылителей', color: '#f472b6',
+      anchor: [0.9, -0.36, 1.05],
+      desc: 'Яркие лепестки вместе образуют венчик. Их цвет, форма и запах привлекают насекомых, птиц и других опылителей, которые переносят пыльцу.',
+      func: 'Привлечение опылителей и защита внутренних частей.',
+      fact: 'У некоторых цветков на лепестках есть «дорожки» из пятен и полос — они показывают насекомому, куда садиться и где искать нектар.',
+      builder: petalB
+    });
+
+    /* тычинки */
+    var stB = new MB();
+    for (var k = 0; k < 8; k++) {
+      var ang = k / 8 * Math.PI * 2 + 0.15;
+      var sx = Math.sin(ang), sz = Math.cos(ang);
+      var ctrl = [
+        [sx * 0.16, -0.42, sz * 0.16],
+        [sx * 0.3, -0.1, sz * 0.3],
+        [sx * 0.46, 0.35, sz * 0.46],
+        [sx * 0.52, 0.6, sz * 0.52]
+      ];
+      stB.add(P.tube(P.smooth(ctrl, 5), 0.022, 6, { caps: true }), C('#eab308'));
+      var ax = sx * 0.54, az = sz * 0.54;
+      stB.add(P.sphere([0.075, 0.135, 0.075], 14, 10), C('#facc15'), { position: [ax, 0.68, az] });
+      for (var pd = 0; pd < 4; pd++) {
+        var pa = pd / 4 * Math.PI * 2 + k;
+        stB.add(P.sphere(0.028, 7, 5), C('#fef08a'), {
+          position: [ax + Math.cos(pa) * 0.06, 0.74, az + Math.sin(pa) * 0.05]
+        });
+      }
+    }
+    parts.push({
+      id: 'stamens', name: 'Тычинки', label: 'Тычинки', tag: 'Мужская часть цветка', color: '#facc15',
+      anchor: [0.48, 0.78, 0.34],
+      desc: 'Мужские органы цветка. Каждая тычинка состоит из тонкой нити и пыльника, в котором созревает пыльца — мужские половые клетки.',
+      func: 'Производство пыльцы для опыления.',
+      fact: 'В одном пыльнике может созревать до нескольких тысяч пыльцевых зёрен, а у некоторых растений — миллионы.',
+      builder: stB
+    });
+
+    /* пестик: рыльце и столбик */
+    var pisB = new MB();
+    var stylePts = P.smooth([[0, 0.22, 0], [0.05, 0.5, 0.03], [0.02, 0.78, 0.01], [0, 0.98, 0]], 6);
+    pisB.add(P.tube(stylePts, 1, 8, {
+      caps: true, radiusFn: function (t) { return 0.058 - 0.016 * t; },
+      colorFn: function (t) { return mixC(C('#fb7185'), C('#f472b6'), t); }
+    }), null);
+    pisB.add(P.sphere([0.14, 0.095, 0.14], 16, 10), C('#fb7185'), { position: [0, 1.0, 0] });
+    for (var g = 0; g < 10; g++) {
+      var ga = g / 10 * Math.PI * 2;
+      pisB.add(P.sphere(0.032, 7, 5), C('#fda4af'), {
+        position: [Math.cos(ga) * 0.11, 1.055 + (g % 2) * 0.02, Math.sin(ga) * 0.11]
+      });
+    }
+    parts.push({
+      id: 'pistil', name: 'Пестик (рыльце и столбик)', label: 'Пестик', tag: 'Женская часть цветка', color: '#fb7185',
+      anchor: [0.16, 1.12, 0.14],
+      desc: 'Женский орган цветка. Рыльце ловит пыльцу, столбик соединяет его с завязью и проводит пыльцевую трубку к семязачаткам.',
+      func: 'Улавливание пыльцы и проведение её к семязачаткам.',
+      fact: 'Рыльце часто покрыто клейкой жидкостью — она удерживает пыльцу и помогает ей прорасти.',
+      builder: pisB
+    });
+
+    /* завязь */
+    var ovB = new MB();
+    ovB.add(P.sphere([0.31, 0.34, 0.31], 26, 18), C('#ec4899'), { position: [0, -0.02, 0] });
+    parts.push({
+      id: 'ovary', name: 'Завязь', label: 'Завязь', tag: 'Будущий плод', color: '#ec4899',
+      opacity: 0.34, transparent: true, pickable: true, anchor: [0.33, -0.12, 0.2],
+      desc: 'Расширенная нижняя часть пестика, внутри которой находятся семязачатки. После оплодотворения завязь превращается в плод, а семязачатки — в семена.',
+      func: 'Защита семязачатков и образование плода.',
+      fact: 'Яблоко, помидор, огурец и вишня — всё это разросшиеся завязи цветков. Без опыления плод обычно не завязывается.',
+      builder: ovB
+    });
+
+    /* семязачатки */
+    var ovuleB = new MB();
+    for (var o = 0; o < 5; o++) {
+      var oa = o / 5 * Math.PI * 2;
+      ovuleB.add(P.sphere([0.075, 0.09, 0.075], 12, 8), C('#fde68a'), {
+        position: [Math.cos(oa) * 0.13, -0.06 + (o % 2) * 0.11, Math.sin(oa) * 0.13]
+      });
+      ovuleB.add(P.sphere(0.035, 8, 6), C('#fffbeb'), {
+        position: [Math.cos(oa) * 0.2, -0.06 + (o % 2) * 0.11, Math.sin(oa) * 0.2]
+      });
+    }
+    parts.push({
+      id: 'ovules', name: 'Семязачатки', label: 'Семязачатки', tag: 'Будущие семена', color: '#fde68a',
+      anchor: [0.02, 0.12, 0.04],
+      desc: 'Маленькие образования внутри завязи, каждое содержит яйцеклетку. После оплодотворения из семязачатка развивается семя.',
+      func: 'Содержат яйцеклетки и дают начало семенам.',
+      fact: 'У цветковых растений происходит двойное оплодотворение: один спермий сливается с яйцеклеткой, а второй — с центральной клеткой, образуя запасающую ткань.',
+      builder: ovuleB
+    });
+
+    return { parts: parts, animate: function () {} };
+  }
+
   /* ================= СПИСОК МОДЕЛЕЙ ================= */
   window.BIO_MODELS = [
     {
       id: 'cell', name: 'Животная клетка', tab: 'Клетка', badge: 'Эукариотическая клетка', accent: '#4cc9f0', hasExplode: true,
       camera: { yaw: 0.42, pitch: 0.22, target: [0, -0.05, 0], fitV: 2.95, fitH: 2.75, margin: 1.1, explodeZoom: 0.42 },
       build: buildCell
+    },
+    {
+      id: 'plant', name: 'Растительная клетка', tab: 'Растение', badge: 'Фотосинтезирующая клетка', accent: '#86efac', hasExplode: true,
+      camera: { yaw: 0.46, pitch: 0.24, target: [0, 0, 0], fitV: 2.55, fitH: 2.55, margin: 1.1, explodeZoom: 0.38 },
+      build: buildPlantCell
     },
     {
       id: 'dna', name: 'ДНК', tab: 'ДНК', badge: 'Двойная спираль', accent: '#c084fc', hasExplode: false,
@@ -769,6 +1186,16 @@
       id: 'virus', name: 'Бактериофаг', tab: 'Вирус', badge: 'Вирус бактерий', accent: '#c084fc', hasExplode: false,
       camera: { yaw: 0.3, pitch: 0.14, target: [0, -0.12, 0], fitV: 2.95, fitH: 1.85, margin: 1.08 },
       build: buildVirus
+    },
+    {
+      id: 'chloroplast', name: 'Хлоропласт', tab: 'Хлоропласт', badge: 'Органоид фотосинтеза', accent: '#4ade80', hasExplode: false,
+      camera: { yaw: 0.55, pitch: 0.5, target: [0, 0, 0], fitV: 1.2, fitH: 1.75, margin: 1.1 },
+      build: buildChloroplast
+    },
+    {
+      id: 'flower', name: 'Цветок', tab: 'Цветок', badge: 'Генеративный орган растения', accent: '#f472b6', hasExplode: false,
+      camera: { yaw: 0.35, pitch: 0.2, target: [0, -0.68, 0], fitV: 1.95, fitH: 1.62, margin: 1.1 },
+      build: buildFlower
     }
   ];
 })();
