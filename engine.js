@@ -359,20 +359,26 @@
     'varying vec3 vNor; varying vec3 vCol; varying vec3 vWorld;',
     'uniform vec3 uCam; uniform float uHi; uniform float uDim; uniform float uOpacity; uniform float uGlow; uniform float uTime;',
     'uniform vec3 uHiColor;',
+    /* трёхточечная схема: key (тёплый основной), fill (холодный заполняющий), rim (контровой в цвет части) */
+    'vec3 keyDir = normalize(vec3(0.5, 0.9, 0.55));',
+    'vec3 fillDir = normalize(vec3(-0.65, 0.1, 0.4));',
+    'vec3 rimDir = normalize(vec3(-0.3, 0.25, -0.9));',
     'void main(){',
     '  vec3 N = normalize(vNor);',
     '  vec3 V = normalize(uCam - vWorld);',
-    '  vec3 L1 = normalize(vec3(0.45, 0.85, 0.6));',
-    '  vec3 L2 = normalize(vec3(-0.7, -0.25, 0.35));',
-    '  float d1 = max(dot(N, L1), 0.0);',
-    '  float d2 = max(dot(N, L2), 0.0);',
-    '  vec3 H = normalize(L1 + V);',
-    '  float spec = pow(max(dot(N, H), 0.0), 42.0);',
-    '  float rim = pow(1.0 - abs(dot(N, V)), 2.6);',
+    '  float dKey = max(dot(N, keyDir), 0.0);',
+    '  float dFill = max(dot(N, fillDir), 0.0);',
+    '  float dRim = max(dot(N, rimDir), 0.0);',
     '  vec3 base = vCol;',
-    '  vec3 col = base * (0.30 + 0.72 * d1 + 0.20 * d2);',
-    '  col += vec3(1.0, 0.98, 0.95) * spec * 0.32;',
-    '  col += rim * mix(vec3(0.45, 0.85, 1.0), base, 0.5) * 0.50;',
+    '  vec3 col = base * (0.26 + 0.62 * dKey + 0.22 * dFill);',
+    '  /* сглаженный спекуляр: широкий и тихий, не пластиковый */',
+    '  vec3 H = normalize(keyDir + V);',
+    '  float spec = pow(max(dot(N, H), 0.0), 18.0) * 0.14;',
+    '  vec3 H2 = normalize(fillDir + V);',
+    '  spec += pow(max(dot(N, H2), 0.0), 10.0) * 0.06;',
+    '  col += vec3(1.0, 0.98, 0.94) * spec;',
+    '  float rim = pow(1.0 - abs(dot(N, V)), 2.4);',
+    '  col += rim * mix(base, vec3(0.55, 0.85, 1.0), 0.35) * (0.30 + 0.30 * dRim);',
     '  float pulse = 0.72 + 0.28 * sin(uTime * 3.2);',
     '  col += mix(base, uHiColor, 0.55) * uHi * pulse;',
     '  col += uHiColor * uHi * rim * 0.85;',
@@ -471,6 +477,9 @@
     this.pointers = new Map(); this.gesture = null;
     this.fbo = null; this.fboTex = null; this.fboDepth = null; this.fboW = 0; this.fboH = 0;
     this.viewMat = null; this.projMat = null; this.vp = null; this.eye = [0, 0, 10];
+    /* пауза рендера: канвас вне вьюпорта или вкладка скрыта */
+    this.inView = true; this.pageVisible = !document.hidden; this.bobPhase = Math.random() * Math.PI * 2;
+    this._bindVisibility();
 
     this._bindEvents();
     var self = this;
@@ -480,7 +489,8 @@
       this._ro.observe(canvas);
     }
     window.addEventListener('resize', function () { self.resize(); });
-    this.start();
+    /* рендер стартует только когда канвас в зоне видимости и вкладка активна */
+    if (this.inView && this.pageVisible) this.start();
   }
 
   Renderer.prototype._bindEvents = function () {
@@ -546,6 +556,27 @@
     if (vals.length < 2) return 0;
     return Math.hypot(vals[0].x - vals[1].x, vals[0].y - vals[1].y);
   };
+
+  /* пауза/возобновление рендера: IntersectionObserver по канвасу + visibilitychange */
+  Renderer.prototype._bindVisibility = function () {
+    var self = this;
+    if ('IntersectionObserver' in window) {
+      this._io = new IntersectionObserver(function (entries) {
+        self.inView = entries[0].isIntersecting;
+        self._syncRunning();
+      }, { rootMargin: '80px 0px' });
+      this._io.observe(this.canvas);
+    }
+    document.addEventListener('visibilitychange', function () {
+      self.pageVisible = !document.hidden;
+      self._syncRunning();
+    });
+  };
+  Renderer.prototype._syncRunning = function () {
+    var shouldRun = this.inView && this.pageVisible;
+    if (shouldRun && !this.raf) this.start();
+    if (!shouldRun && this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
+  };
   Renderer.prototype._clampZoom = function () {
     this.goal.zoom = Math.max(0.45, Math.min(2.2, this.goal.zoom));
   };
@@ -553,7 +584,8 @@
   Renderer.prototype.resize = function () {
     var rect = this.canvas.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    /* ограничиваем DPR до 1.5: картинка почти та же, заполнение пикселей заметно меньше */
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     var w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
     this.cssW = rect.width; this.cssH = rect.height; this.aspect = rect.width / rect.height; this.dpr = dpr;
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -689,10 +721,11 @@
 
   Renderer.prototype.updateMatrices = function () {
     var ex = this.explode;
+    var bob = this.bobY || 0;
     for (var i = 0; i < this.parts.length; i++) {
       var rt = this.parts[i];
       rt.mat = m4Compose(
-        [rt.pos[0] + rt.explode[0] * ex, rt.pos[1] + rt.explode[1] * ex, rt.pos[2] + rt.explode[2] * ex],
+        [rt.pos[0] + rt.explode[0] * ex, rt.pos[1] + rt.explode[1] * ex + (rt.bobY || 0), rt.pos[2] + rt.explode[2] * ex],
         rt.rot, rt.scale
       );
       rt.nm = normalMat3(rt.mat);
@@ -702,6 +735,7 @@
 
   Renderer.prototype.start = function () {
     var self = this;
+    if (this.raf) return;
     this.last = performance.now();
     function tick(now) {
       self.raf = requestAnimationFrame(tick);
@@ -711,6 +745,9 @@
       if (!self.model) return;
       self.updateCamera(dt);
       if (self.model.animate) self.model.animate(self.parts, self.time, self.explode);
+      /* лёгкое парение: медленный bob всей модели по Y (3-4px на экране) */
+      var bob = Math.sin(self.time * 0.9 + self.bobPhase) * 0.022;
+      for (var bi = 0; bi < self.parts.length; bi++) self.parts[bi].bobY = bob;
       self.updateMatrices();
       self.render();
     }
@@ -858,9 +895,11 @@
     else this.select(-1, true);
   };
 
+  /* подписи: сдвигаем от центра модели к краю детали, чтобы не перекрывать её */
   Renderer.prototype._updateLabels = function () {
     if (!this.labelsEl || this.labelsHidden) return;
     var w = this.cssW, h = this.cssH;
+    var cx = w / 2, cy = h / 2;
     for (var i = 0; i < this.labels.length; i++) {
       var lb = this.labels[i], rt = lb.rt;
       var pr = project(this.vp, rt.anchorWorld, w, h);
@@ -868,7 +907,14 @@
         lb.el.style.display = 'none';
       } else {
         lb.el.style.display = '';
-        lb.el.style.transform = 'translate3d(' + pr.x.toFixed(1) + 'px,' + pr.y.toFixed(1) + 'px,0) translate(-50%,-50%)';
+        /* отталкиваем бейдж от центра: если точка близко к центру, уводим наружу по радиусу */
+        var dx = pr.x - cx, dy = pr.y - cy;
+        var dist = Math.hypot(dx, dy) || 1;
+        var minR = Math.min(w, h) * 0.18;
+        var push = Math.max(0, minR - dist);
+        var lx = pr.x + (dx / dist) * push;
+        var ly = pr.y + (dy / dist) * push;
+        lb.el.style.transform = 'translate3d(' + lx.toFixed(1) + 'px,' + ly.toFixed(1) + 'px,0) translate(-50%,-50%)';
       }
     }
   };

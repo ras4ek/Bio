@@ -1,7 +1,7 @@
 /* БиоЛаб — курс: ступени 1–2 */
 window.BIO_COURSE = {
   final: {
-    title: 'Финальный экзамен',
+    title: 'Финальная проверка',
     questions: 20,
     pass: 16,
     desc: '20 случайных вопросов по всему курсу. Нужно ответить правильно минимум на 16.'
@@ -10,7 +10,7 @@ window.BIO_COURSE = {
     {
       id: 'l1', num: 1, rank: 'Новичок', title: 'Клетка — основа жизни',
       subtitle: 'Из чего состоит всё живое и как работает клетка',
-      color: '#4cc9f0', icon: '🔬',
+      color: '#4cc9f0', icon: 'flask',
       lessons: [
         {
           id: 'l1-1', title: 'Живое и неживое. Клеточная теория', minutes: 6,
@@ -70,7 +70,7 @@ window.BIO_COURSE = {
     {
       id: 'l2', num: 2, rank: 'Ученик', title: 'Молекулы жизни',
       subtitle: 'ДНК, гены и то, как клетка читает инструкции',
-      color: '#c084fc', icon: '🧬',
+      color: '#c084fc', icon: 'dna',
       lessons: [
         {
           id: 'l2-1', title: 'ДНК: инструкция жизни', minutes: 8,

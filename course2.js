@@ -4,7 +4,7 @@
     {
       id: 'l3', num: 3, rank: 'Продвинутый', title: 'Микромир',
       subtitle: 'Бактерии, вирусы и то, как организм защищается',
-      color: '#a3e635', icon: '🦠',
+      color: '#a3e635', icon: 'microbe',
       lessons: [
         {
           id: 'l3-1', title: 'Бактерии — древнейшие жители Земли', minutes: 8,
@@ -54,7 +54,7 @@
     {
       id: 'l4', num: 4, rank: 'Уверенный', title: 'Организмы',
       subtitle: 'Цветы, нейроны и то, как клетки собираются в целое',
-      color: '#fbbf24', icon: '🌱',
+      color: '#fbbf24', icon: 'sprout',
       lessons: [
         {
           id: 'l4-1', title: 'Цветок: как растения размножаются', minutes: 8,
@@ -103,7 +103,7 @@
     {
       id: 'l5', num: 5, rank: 'Профи', title: 'Генетика и эволюция',
       subtitle: 'Законы наследственности и механизм, который создал всё разнообразие жизни',
-      color: '#fb7185', icon: '🧠',
+      color: '#fb7185', icon: 'brain',
       lessons: [
         {
           id: 'l5-1', title: 'Законы Менделя', minutes: 9,

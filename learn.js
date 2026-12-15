@@ -1,4 +1,4 @@
-/* БиоЛаб — курс: прогресс, уроки, тесты, экзамен, словарь */
+/* БиоЛаб — курс: прогресс, уроки, тесты, финальная проверка, словарь */
 (function () {
   'use strict';
 
@@ -6,6 +6,7 @@
   var LEVELS = COURSE.levels || [];
   var GLOSSARY = window.BIO_GLOSSARY || [];
   var BANK = window.BIO_QUESTIONS || [];
+  var ICONS = window.BIO_ICONS || {};
   var STORE = 'biolab.course.v1';
   var LETTERS = ['А', 'Б', 'В', 'Г'];
 
@@ -154,11 +155,11 @@
     var title = 'Курс ещё не начат';
     var hint = 'Начни с урока «Живое и неживое» — это займёт около 6 минут.';
     if (state.exam && state.exam.passed) {
-      title = 'Экзамен сдан — курс пройден';
-      hint = 'Результат: ' + state.exam.score + ' из ' + state.exam.total + '. Это хорошая проверка готовности к официальной аттестации. Можно пересдать или повторить слабые темы.';
+      title = 'Финальная проверка пройдена — курс закрыт';
+      hint = 'Результат: ' + state.exam.score + ' из ' + state.exam.total + '. Крепкий результат — можно повторить слабые темы или пройти проверку ещё раз.';
     } else if (st.tests === TOTAL_TESTS) {
       title = 'Все тесты сданы — впереди финал';
-      hint = 'Финальный экзамен: 20 вопросов, нужно 16 правильных. Это проверка готовности к аттестации.';
+      hint = 'Финальная проверка: 20 вопросов, нужно 16 правильных. Проверь, что запомнил.';
     } else if (st.lessons > 0) {
       title = 'В процессе: ступень ' + currentLevel().num;
       hint = nextStepHint();
@@ -188,7 +189,7 @@
   }
 
   function nextCourseAction() {
-    if (state.exam && state.exam.passed) return { label: 'Пересдать экзамен', run: startExam };
+    if (state.exam && state.exam.passed) return { label: 'Пройти проверку ещё раз', run: startExam };
     for (var i = 0; i < LEVELS.length; i++) {
       var lv = LEVELS[i];
       if (!levelUnlocked(lv)) break;
@@ -202,7 +203,7 @@
         run: (function (level) { return function () { startTest(level); }; })(lv)
       };
     }
-    return { label: 'Начать экзамен', run: startExam };
+    return { label: 'Пройти финальную проверку', run: startExam };
   }
 
   function nextStepHint() {
@@ -215,7 +216,7 @@
       var t = state.tests[lv.id];
       if (!t || !t.passed) return 'Теория ступени ' + lv.num + ' пройдена. Осталось сдать тест.';
     }
-    return 'Все ступени пройдены. Открой финальный экзамен.';
+    return 'Все ступени пройдены. Осталась финальная проверка.';
   }
 
   function renderNextCard() {
@@ -225,22 +226,22 @@
     var st = progressStats();
     if (exam && exam.passed) {
       host.className = 'dash-next is-done';
-      host.innerHTML = '<span class="next-mini">Экзамен сдан</span>' +
-        '<h4>Готовность к аттестации</h4>' +
+      host.innerHTML = '<span class="next-mini">Проверка пройдена</span>' +
+        '<h4>Курс закрыт</h4>' +
         '<p>Результат: ' + exam.score + ' из ' + exam.total + '. Это хороший сигнал: база освоена. Повтори темы, где ошибся, и пересдай, если хочешь закрепить.</p>' +
-        '<button type="button" class="btn btn-ghost btn-small next-open" data-goto="exam">Пересдать экзамен</button>';
+        '<button type="button" class="btn btn-ghost btn-small next-open" data-goto="exam">Пройти ещё раз</button>';
     } else if (st.tests === TOTAL_TESTS) {
       host.className = 'dash-next is-ready';
       host.innerHTML = '<span class="next-mini">Финал открыт</span>' +
-        '<h4>Остался экзамен</h4>' +
-        '<p>20 вопросов, порог 16. Это репетиция официальной аттестации — без выдачи документов.</p>' +
-        '<button type="button" class="btn btn-primary btn-small next-open" data-goto="exam">Начать экзамен</button>';
+        '<h4>Финальная проверка</h4>' +
+        '<p>20 вопросов, порог 16. Простая проверка, что запомнил.</p>' +
+        '<button type="button" class="btn btn-primary btn-small next-open" data-goto="exam">Начать проверку</button>';
     } else {
       var act = nextCourseAction();
       host.className = 'dash-next';
-      host.innerHTML = '<span class="next-lock" aria-hidden="true">🎯</span>' +
-        '<h4>Подготовка к аттестации</h4>' +
-        '<p>Пройди пять ступеней и их тесты. Сейчас сдано ' + st.tests + ' из ' + TOTAL_TESTS + '. Затем откроется финальный экзамен.</p>' +
+      host.innerHTML = '<span class="next-lock" aria-hidden="true">' + ICONS.target + '</span>' +
+        '<h4>Твой маршрут</h4>' +
+        '<p>Пройди пять ступеней и их тесты. Сейчас сдано ' + st.tests + ' из ' + TOTAL_TESTS + '. Впереди — финальная проверка.</p>' +
         '<button type="button" class="btn btn-ghost btn-small next-open" data-goto="continue">' + esc(act.label) + '</button>';
     }
   }
@@ -251,16 +252,16 @@
     if (!host) return;
     var st = progressStats(), lab = labStats();
     var items = [
-      { icon: '🌱', label: 'Первый шаг', on: st.lessons >= 1, title: 'Прочитан первый урок' },
-      { icon: '📚', label: 'Теоретик', on: st.lessons === TOTAL_LESSONS, title: 'Все уроки курса прочитаны' },
-      { icon: '✅', label: 'Отличник', on: st.tests === TOTAL_TESTS, title: 'Сданы все тесты ступеней' },
-      { icon: '🔬', label: 'Исследователь', on: lab.done >= 25, title: 'Изучено 25 структур в 3D' },
-      { icon: '🧠', label: 'Анатом', on: lab.total > 0 && lab.done === lab.total, title: 'Изучены все структуры 3D-моделей' },
-      { icon: '🎓', label: 'Профи', on: !!(state.exam && state.exam.passed), title: 'Сдан финальный экзамен' }
+      { icon: 'sprout', label: 'Первый шаг', on: st.lessons >= 1, title: 'Прочитан первый урок' },
+      { icon: 'book', label: 'Теоретик', on: st.lessons === TOTAL_LESSONS, title: 'Все уроки курса прочитаны' },
+      { icon: 'check', label: 'Отличник', on: st.tests === TOTAL_TESTS, title: 'Сданы все тесты ступеней' },
+      { icon: 'flask', label: 'Исследователь', on: lab.done >= 25, title: 'Изучено 25 структур в 3D' },
+      { icon: 'brain', label: 'Анатом', on: lab.total > 0 && lab.done === lab.total, title: 'Изучены все структуры 3D-моделей' },
+      { icon: 'trophy', label: 'Профи', on: !!(state.exam && state.exam.passed), title: 'Финальная проверка пройдена' }
     ];
     host.innerHTML = items.map(function (a) {
       return '<span class="ach' + (a.on ? ' is-on' : '') + '" title="' + esc(a.title) + '">' +
-        '<span class="ach-ico">' + (a.on ? a.icon : '·') + '</span>' + esc(a.label) + '</span>';
+        '<span class="ach-ico">' + (a.on ? ICONS[a.icon] : '·') + '</span>' + esc(a.label) + '</span>';
     }).join('');
   }
 
@@ -281,19 +282,19 @@
         var done = !!state.lessons[ls.id];
         var locked = !lessonUnlocked(ls);
         return '<button type="button" class="lesson-row' + (done ? ' is-done' : '') + (locked ? ' is-locked' : '') + '" data-lesson="' + ls.id + '">' +
-          '<span class="lesson-ico">' + (done ? '✓' : (locked ? '🔒' : (ls._index + 1))) + '</span>' +
+          '<span class="lesson-ico">' + (done ? '✓' : (locked ? ICONS.lock : (ls._index + 1))) + '</span>' +
           '<span class="lesson-title">' + esc(ls.title) + '</span>' +
           '<span class="lesson-min">' + ls.minutes + ' мин</span></button>';
       }).join('');
       var testOpen = testUnlocked(lv);
       var testRow = '<button type="button" class="test-row' + (passed ? ' is-passed' : '') + (testOpen ? '' : ' is-locked') + '" data-test="' + lv.id + '">' +
-        '<span class="test-ico">' + (passed ? '✓' : (testOpen ? '▶' : '🔒')) + '</span>' +
+        '<span class="test-ico">' + (passed ? '✓' : (testOpen ? '▶' : ICONS.lock)) + '</span>' +
         '<span>' + esc(lv.test.title) + '</span>' +
         '<span class="test-badge">' + (passed ? (test.score + ' / ' + test.total) : (testOpen ? lv.test.count + ' вопросов' : 'закрыт')) + '</span></button>';
-      var lockNote = unlocked ? '' : '<div class="level-lock-note">🔒 Ступень откроется после теста ступени ' + (lv.num - 1) + '.</div>';
+      var lockNote = unlocked ? '' : '<div class="level-lock-note">' + ICONS.lock + ' Ступень откроется после теста ступени ' + (lv.num - 1) + '.</div>';
       return '<article class="level' + (unlocked ? '' : ' is-locked') + (open ? ' is-open' : '') + (isCurrent ? ' is-current' : '') + '" style="--c:' + lv.color + '">' +
         '<button type="button" class="level-head" data-level="' + lv.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
-        '<span class="level-num">' + lv.icon + '</span>' +
+        '<span class="level-num">' + (ICONS[lv.icon] || lv.icon) + '</span>' +
         '<span class="level-titles"><span class="level-rank">Ступень ' + lv.num + ' · ' + esc(lv.rank) + '</span><h3>' + esc(lv.title) + '</h3><p>' + esc(lv.subtitle) + '</p></span>' +
         '<span class="level-side"><span class="level-count">' + doneCount + ' / ' + lv.lessons.length + '</span><span class="level-bar"><i style="width:' + pct + '%"></i></span></span>' +
         '<svg class="level-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
@@ -328,7 +329,7 @@
   function blockHTML(b) {
     if (b.h) return '<h4>' + esc(b.h) + '</h4>';
     if (b.list) return '<ul>' + b.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
-    if (b.note) return '<div class="lesson-note"><span class="ln-ico">💡</span><span>' + esc(b.note) + '</span></div>';
+    if (b.note) return '<div class="lesson-note"><span class="ln-ico">' + ICONS.bulb + '</span><span>' + esc(b.note) + '</span></div>';
     return '<p>' + esc(b.p) + '</p>';
   }
 
@@ -346,7 +347,7 @@
       ls.terms.map(function (t) { return '<button type="button" class="term-chip" data-term="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') +
       '</div>' +
       (ls.model ? '<button type="button" class="lesson-model-btn" data-model="' + ls.model.id + '" data-part="' + (ls.model.part || '') + '">' +
-        '<span class="lmb-ico">🧊</span><span>' + esc(ls.model.label) + '</span><span class="lmb-arrow">→</span></button>' : '');
+        '<span class="lmb-ico">' + ICONS.cube + '</span><span>' + esc(ls.model.label) + '</span><span class="lmb-arrow">→</span></button>' : '');
 
     var nextLabel = !done ? 'Изучено — дальше' : (next ? 'Следующий урок' : (state.tests[lv.id] && state.tests[lv.id].passed ? 'К ступеням' : 'К тесту ступени'));
 
@@ -482,7 +483,7 @@
           });
         } else if (passed) {
           actions.push({
-            label: 'К экзамену', primary: true,
+            label: 'К финальной проверке', primary: true,
             run: function () {
               closeModal();
               var ex = $('exam');
@@ -504,10 +505,10 @@
         });
 
         return {
-          title: passed ? 'Тест сдан! 🎉' : 'Пока не хватает',
+          title: passed ? 'Тест сдан!' : 'Пока не хватает',
           text: passed
             ? 'Правильных ответов: ' + score + ' из ' + total + '. Ступень ' + lv.num + ' пройдена' +
-              (nextLv ? ', следующая уже открыта.' : ' — все тесты позади, впереди финальный экзамен.')
+              (nextLv ? ', следующая уже открыта.' : ' — все тесты позади, осталась финальная проверка.')
             : 'Правильных ответов: ' + score + ' из ' + total + '. Нужно минимум ' + pass +
               '. Перечитай уроки ступени и попробуй снова — число попыток не ограничено.',
           note: passed ? 'Результат сохранился на этом устройстве.' : 'Подсказка: разбор каждого ответа есть сразу после выбора.',
@@ -538,8 +539,8 @@
     var pass = Math.min((COURSE.final && COURSE.final.pass) || 16, qs.length);
 
     runQuiz({
-      kicker: 'Финальный экзамен · весь курс',
-      title: 'Экзамен «Биология: от клетки до эволюции»',
+      kicker: 'Финальная проверка · весь курс',
+      title: 'Проверь себя: от клетки до эволюции',
       color: '#fbbf24',
       questions: qs,
       pass: pass,
@@ -566,7 +567,7 @@
             }
           });
           actions.push({
-            label: 'Пересдать экзамен',
+            label: 'Пройти ещё раз',
             run: function () {
               closeModal();
               setTimeout(startExam, 160);
@@ -590,12 +591,12 @@
         }
 
         return {
-          title: passed ? 'Экзамен сдан! 🎉' : 'Ещё немного практики',
+          title: passed ? 'Проверка пройдена!' : 'Ещё немного практики',
           text: passed
-            ? 'Правильных ответов: ' + score + ' из ' + total + '. Порог пройден — это хороший сигнал готовности. Повтори темы, где ошибся, и переходи к официальной аттестации.'
+            ? 'Правильных ответов: ' + score + ' из ' + total + '. Порог пройден — база у тебя. Повтори темы, где ошибся, чтобы закрепить.'
             : 'Правильных ответов: ' + score + ' из ' + total + '. Для сдачи нужно ' + pass +
               '. Повтори слабые ступени и возвращайся: попытки не ограничены.',
-          note: passed ? 'Экзамен на сайте — тренировка: документов он не выдаёт.' : '',
+          note: passed ? 'Проверка тренировочная — просто показала, что ты знаешь.' : '',
           actions: actions
         };
       }
@@ -747,18 +748,18 @@
     var start = $('startExam');
     if (start) {
       start.disabled = !all;
-      start.textContent = state.exam && state.exam.passed ? 'Пересдать экзамен' : 'Начать экзамен';
+      start.textContent = state.exam && state.exam.passed ? 'Пройти ещё раз' : 'Начать проверку';
     }
 
     var note = $('examNote');
     if (note) {
       if (!all) {
-        note.textContent = 'Экзамен откроется, когда будут сданы все пять тестов ступеней. Сейчас сдано ' + passedCount + ' из ' + LEVELS.length + '.';
+        note.textContent = 'Проверка откроется, когда будут пройдены все пять тестов ступеней. Сейчас сдано ' + passedCount + ' из ' + LEVELS.length + '.';
       } else if (state.exam && state.exam.passed) {
-        note.textContent = 'Экзамен уже сдан: ' + state.exam.score + ' из ' + state.exam.total + '. Можно пересдать в любой момент — попытки не ограничены.';
+        note.textContent = 'Проверка уже пройдена: ' + state.exam.score + ' из ' + state.exam.total + '. Можно пройти ещё раз в любой момент — попытки не ограничены.';
       } else {
-        note.textContent = 'Все тесты сданы. Экзамен: ' + ((COURSE.final && COURSE.final.questions) || 20) +
-          ' вопросов, порог — ' + ((COURSE.final && COURSE.final.pass) || 16) + ' правильных ответов. Это проверка готовности, а не официальная аттестация.';
+        note.textContent = 'Все тесты сданы. Финальная проверка: ' + ((COURSE.final && COURSE.final.questions) || 20) +
+          ' вопросов, порог — ' + ((COURSE.final && COURSE.final.pass) || 16) + ' правильных ответов.';
       }
     }
   }
