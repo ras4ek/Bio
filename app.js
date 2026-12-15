@@ -605,6 +605,9 @@
     };
 
     /* наведение на канвас — показать подписи на 2с */
+    /* API для других разделов: открыть модель в лаборатории по id */
+    window.__bioSetModel = setModel;
+
     var canvasWrap = $('canvasWrap');
     if (canvasWrap && window.matchMedia && !window.matchMedia('(pointer: coarse)').matches) {
       canvasWrap.addEventListener('pointerenter', function () { window.__bioLabelsPeek(); });
