@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#f6f4ee">
   <meta name="description" content="БиоЛаб — курс биологии от нуля до профи: 5 ступеней, 15 уроков, 8 интерактивных 3D-моделей, тесты, словарь и тренировочный тест. Работает офлайн.">
   <title>БиоЛаб — биология от нуля до профи</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2372e6a6'/%3E%3Cstop offset='1' stop-color='%2338cfe0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='url(%23g)'/%3E%3Ccircle cx='46' cy='20' r='3.5' fill='%2372e6a6'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2312a06c'/%3E%3Cstop offset='1' stop-color='%230d90a8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23f6f4ee'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='url(%23g)'/%3E%3Ccircle cx='46' cy='20' r='3.5' fill='%2312a06c'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -37,6 +37,7 @@
     <nav class="main-nav" aria-label="Основная навигация">
       <a href="#course">Курс</a>
       <a href="#lab">3D-лаборатория</a>
+      <a href="#human">Человек</a>
       <a href="#exam">Проверь себя</a>
       <a href="#glossary">Словарь</a>
       <a href="#facts">Факты</a>
@@ -230,6 +231,20 @@
       </div>
     </section>
 
+    <!-- HUMAN: ОРГАНЫ И БОЛЕЗНИ -->
+    <section class="section human-section" id="human">
+      <div class="section-head">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Человек</div>
+        <h2>Твоё тело <span class="grad-text">изнутри</span></h2>
+        <p>Как устроены главные органы и почему возникают частые болезни — простыми словами.</p>
+      </div>
+      <div class="human-tabs" role="tablist" aria-label="Разделы про человека">
+        <button type="button" class="human-tab is-on" data-htab="organs" role="tab" aria-selected="true">Органы</button>
+        <button type="button" class="human-tab" data-htab="diseases" role="tab" aria-selected="false">Болезни</button>
+      </div>
+      <div id="humanBody"></div>
+    </section>
+
     <!-- QUICK QUIZ -->
     <section class="section quiz-section" id="quiz">
       <div class="section-head">
@@ -329,5 +344,6 @@
   <script src="quizbank.js"></script>
   <script src="app.js"></script>
   <script src="learn.js"></script>
+  <script src="human.js"></script>
 </body>
 </html>
