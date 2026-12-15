@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061014">
+  <meta name="description" content="БиоЛаб — интерактивный учебник биологии с 3D-моделями: клетка, ДНК, бактерия, нейрон и бактериофаг. Вращай, изучай, проверяй себя.">
+  <title>БиоЛаб — интерактивная биология в 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237cf29b'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23071014'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='url(%23g)'/%3E%3Ccircle cx='46' cy='20' r='3.5' fill='%237cf29b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg-fx" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-blob blob-1"></div>
+    <div class="bg-blob blob-2"></div>
+    <div class="bg-blob blob-3"></div>
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="БиоЛаб — на главную">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="34" height="34">
+          <defs>
+            <linearGradient id="lg-brand" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#7cf29b"/><stop offset="1" stop-color="#22d3ee"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="21" fill="none" stroke="url(#lg-brand)" stroke-width="4" stroke-dasharray="102 30" stroke-linecap="round"/>
+          <circle cx="32" cy="32" r="8" fill="url(#lg-brand)"/>
+          <circle cx="47" cy="18" r="4" fill="#7cf29b"/>
+          <circle cx="16" cy="45" r="3" fill="#22d3ee"/>
+        </svg>
+      </span>
+      <span class="brand-text">Био<span>Лаб</span></span>
+    </a>
+    <nav class="main-nav" aria-label="Основная навигация">
+      <a href="#lab">3D-лаборатория</a>
+      <a href="#quiz">Проверь себя</a>
+      <a href="#facts">Факты</a>
+    </nav>
+    <a class="progress-pill" id="progressPill" href="#lab" aria-label="Прогресс изучения">
+      <span class="progress-ring" id="progressRing"><span id="progressCount">0</span></span>
+      <span class="progress-label">изучено <b id="progressTotal">0</b></span>
+    </a>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Интерактивный учебник биологии</div>
+        <h1>Биология, которую можно <span class="grad-text">потрогать</span></h1>
+        <p class="lead">Настоящие 3D-модели клетки, ДНК, бактерии, нейрона и вируса. Вращай, нажимай на органоиды, разбирай клетку по частям и проверяй себя — без скучных параграфов.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#lab">
+            Открыть 3D-лабораторию
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#quiz">Пройти тест</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><b>5</b><span>3D-моделей</span></div>
+          <div class="stat"><b>32</b><span>структуры</span></div>
+          <div class="stat"><b>0₽</b><span>и работает офлайн</span></div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="orb">
+          <div class="orb-glow"></div>
+          <div class="orb-ring ring-1"></div>
+          <div class="orb-ring ring-2"></div>
+          <div class="orb-ring ring-3"></div>
+          <div class="orb-nucleus"></div>
+          <span class="orb-dot dot-a"></span>
+          <span class="orb-dot dot-b"></span>
+          <span class="orb-dot dot-c"></span>
+          <span class="orb-dot dot-d"></span>
+          <span class="orb-dot dot-e"></span>
+        </div>
+        <div class="float-chip chip-1"><span class="chip-ico">🧬</span> Двойная спираль</div>
+        <div class="float-chip chip-2"><span class="chip-ico">⚡</span> Митохондрии</div>
+        <div class="float-chip chip-3"><span class="chip-ico">🖐</span> Вращай пальцем</div>
+      </div>
+    </section>
+
+    <!-- LAB -->
+    <section class="section lab-section" id="lab">
+      <div class="section-head">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> 3D-лаборатория</div>
+        <h2>Загляни внутрь <span class="grad-text">жизни</span></h2>
+        <p>Выбери модель, вращай её и нажимай на любую структуру. Найди все 32 — прогресс сохранится на этом устройстве.</p>
+      </div>
+
+      <div class="model-tabs" id="modelTabs" role="tablist" aria-label="3D-модели"></div>
+
+      <div class="lab-grid">
+        <div class="stage-card">
+          <div class="stage-top">
+            <div class="stage-titles">
+              <span class="stage-badge" id="modelBadge">Эукариотическая клетка</span>
+              <h3 id="modelName">Животная клетка</h3>
+            </div>
+            <div class="stage-tools" role="group" aria-label="Управление просмотром">
+              <button type="button" class="tool-btn is-on" id="btnLabels" aria-pressed="true" title="Показать или скрыть подписи">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/></svg>
+                <span>Подписи</span>
+              </button>
+              <button type="button" class="tool-btn is-on" id="btnRotate" aria-pressed="true" title="Автоматическое вращение">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12a9 9 0 11-2.6-6.4M21 3v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Вращение</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnReset" title="Сбросить ракурс">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/></svg>
+                <span>Сброс</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="bioCanvas" aria-label="Интерактивная 3D-модель"></canvas>
+            <div class="labels-layer" id="labels"></div>
+            <div class="zoom-controls">
+              <button type="button" id="zoomIn" aria-label="Приблизить">+</button>
+              <button type="button" id="zoomOut" aria-label="Отдалить">−</button>
+            </div>
+            <div class="stage-hint" id="stageHint">Тяни, чтобы вращать · щипок — масштаб</div>
+            <div class="gl-error" id="glError" hidden>
+              <b>Не удалось запустить 3D</b>
+              <span>Похоже, браузер не поддерживает WebGL. Попробуй открыть сайт в Chrome.</span>
+            </div>
+          </div>
+
+          <div class="stage-bottom">
+            <div class="explode-row" id="explodeRow">
+              <label for="explodeRange">Разобрать по частям</label>
+              <input type="range" id="explodeRange" min="0" max="100" value="0" aria-label="Разобрать клетку по частям">
+              <span class="explode-val" id="explodeVal">0%</span>
+            </div>
+            <div class="stage-tip">Нажми на органоид или подпись — появится описание</div>
+          </div>
+        </div>
+
+        <aside class="info-panel" id="infoPanel" aria-live="polite">
+          <div class="info-scroll" id="infoScroll"></div>
+          <div class="parts-block">
+            <div class="parts-head"><span>Структуры модели</span><span class="parts-count" id="partsCount"></span></div>
+            <div class="parts-list" id="partsList"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- QUIZ -->
+    <section class="section quiz-section" id="quiz">
+      <div class="section-head">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Проверь себя</div>
+        <h2>Тест на <span class="grad-text">знание</span> материала</h2>
+        <p>7 вопросов по мотивам 3D-моделей. После каждого ответа — короткое объяснение.</p>
+      </div>
+      <div class="quiz-card" id="quizCard"></div>
+    </section>
+
+    <!-- FACTS -->
+    <section class="section facts-section" id="facts">
+      <div class="section-head">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> База фактов</div>
+        <h2>Шесть фактов, которые <span class="grad-text">удивляют</span></h2>
+        <p>Короткие истории, которые хочется пересказать друзьям.</p>
+      </div>
+      <div class="facts-grid" id="factsGrid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-text">Био<span>Лаб</span></span>
+        <p>Биология, которую можно потрогать. Учебный проект, работает офлайн, прогресс хранится только на твоём устройстве.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#lab">3D-лаборатория</a>
+        <a href="#quiz">Тест</a>
+        <a href="#facts">Факты</a>
+      </div>
+    </div>
+    <div class="footer-note">© БиоЛаб · Сделано для любопытных</div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="engine.js"></script>
+  <script src="models.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

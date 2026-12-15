@@ -1,0 +1,774 @@
+/* БиоЛаб — 3D-модели: клетка, ДНК, бактерия, нейрон, бактериофаг */
+(function () {
+  'use strict';
+  var E = window.BioEngine, P = E.P, MB = E.MeshBuilder, C = E.C, mixC = E.mixC;
+
+  function mixHex(a, b, t) { return mixC(C(a), C(b), t); }
+  function capsuleMB(p1, p2, r, color, seg) {
+    seg = seg || 16;
+    var mb = new MB();
+    mb.add(P.cylinder(p1, p2, r, r, seg, false), color);
+    mb.add(P.sphere(r, seg, 10), color, { position: p1 });
+    mb.add(P.sphere(r, seg, 10), color, { position: p2 });
+    return mb;
+  }
+  function ringPoints(center, radius, axis, n, squash) {
+    var pts = [], ax = axis || [0, 0, 1];
+    var a = E.math.norm3(ax);
+    var ref = Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    var u = E.math.norm3(E.math.cross3(a, ref)), v = E.math.cross3(a, u);
+    var sq = squash || 1;
+    for (var i = 0; i < n; i++) {
+      var t = i / n * Math.PI * 2, cs = Math.cos(t) * radius, sn = Math.sin(t) * radius * sq;
+      pts.push([center[0] + u[0] * cs + v[0] * sn, center[1] + u[1] * cs + v[1] * sn, center[2] + u[2] * cs + v[2] * sn]);
+    }
+    return pts;
+  }
+
+  /* ================= ЖИВОТНАЯ КЛЕТКА ================= */
+  function buildCell() {
+    var parts = [];
+    var nucC = [-0.5, 0.18, 0.02];
+
+    /* мембрана */
+    var b = new MB();
+    b.add(P.sphere([2.28, 2.12, 2.28], 44, 28), C('#3ec6ea'));
+    for (var k = 0; k < 16; k++) {
+      var th = Math.acos(1 - 2 * (k + 0.5) / 16), ph = k * 2.39996;
+      var mx = 2.28 * Math.sin(th) * Math.cos(ph), my = 2.12 * Math.cos(th), mz = 2.28 * Math.sin(th) * Math.sin(ph);
+      b.add(P.sphere([0.11, 0.07, 0.11], 10, 6), C('#c7f4ff'), { position: [mx, my, mz] });
+    }
+    parts.push({
+      id: 'membrane', name: 'Плазматическая мембрана', label: 'Мембрана', tag: 'Оболочка клетки', color: '#4cc9f0',
+      opacity: 0.16, transparent: true, pickable: false, anchor: [1.35, 1.45, 1.05],
+      desc: 'Тонкая полупроницаемая оболочка из двойного слоя липидов и белков. Отделяет клетку от внешней среды и избирательно пропускает вещества внутрь и наружу.',
+      func: 'Барьер клетки и избирательный транспорт веществ.',
+      fact: 'Толщина мембраны всего 7–10 нм — примерно в 10 000 раз тоньше листа бумаги.',
+      builder: b
+    });
+
+    /* ядро */
+    b = new MB();
+    b.add(P.sphere(0.92, 32, 22), C('#8b6cf6'));
+    parts.push({
+      id: 'nucleus', name: 'Ядро', label: 'Ядро', tag: 'Командный центр', color: '#8b6cf6',
+      position: nucC.slice(), anchor: [0.05, 0.58, 0.2], opacity: 0.62, transparent: true, pickable: true, explode: [-0.55, 0.85, 0.0],
+      desc: 'Главный «командный центр» клетки: хранит хромосомы и регулирует, какие гены работают. Снаружи окружено ядерной оболочкой с порами.',
+      func: 'Хранение ДНК и управление работой клетки.',
+      fact: 'В ядре каждой клетки человека 46 хромосом, а суммарная длина ДНК в одной клетке — около 2 метров.',
+      builder: b
+    });
+
+    /* ядрышко */
+    b = new MB();
+    b.add(P.sphere([0.34, 0.31, 0.34], 22, 16), C('#ff5fa2'));
+    b.add(P.sphere(0.12, 12, 8), C('#ff9cc4'), { position: [0.12, 0.08, 0.24] });
+    parts.push({
+      id: 'nucleolus', name: 'Ядрышко', label: 'Ядрышко', tag: 'Внутри ядра', color: '#ff5fa2',
+      position: [nucC[0] + 0.1, nucC[1] + 0.14, nucC[2] + 0.16], anchor: [0.0, 0.25, 0.22], explode: [-0.55, 0.85, 0.0],
+      desc: 'Плотное тельце внутри ядра, где синтезируются рибосомные РНК и собираются субъединицы рибосом.',
+      func: 'Сборка рибосом — «фабрик белка».',
+      fact: 'Ядрышко не окружено собственной мембраной: это сгусток РНК и белков. В микроскопе оно видно как тёмное пятно внутри ядра.',
+      builder: b
+    });
+
+    /* митохондрии */
+    function makeMito() {
+      var mb = new MB();
+      var orange = C('#ff7a45'), ridge = C('#ffd166');
+      mb.add(P.sphere([0.2, 0.19, 0.19], 16, 10), orange, { position: [-0.2, 0, 0] });
+      mb.add(P.sphere([0.2, 0.19, 0.19], 16, 10), orange, { position: [0.2, 0, 0] });
+      mb.add(P.cylinder([-0.2, 0, 0], [0.2, 0, 0], 0.19, 0.19, 16, false), orange);
+      for (var j = -2; j <= 2; j++) {
+        var pts = ringPoints([j * 0.085, 0, 0], 0.192, [1, 0, 0], 16);
+        pts.push(pts[0]);
+        mb.add(P.tube(pts, 0.022, 6, { caps: false }), ridge);
+      }
+      return mb;
+    }
+    b = new MB();
+    var mitoList = [
+      { p: [0.82, 0.95, 0.52], r: [0.3, 0.4, 1.1] },
+      { p: [-1.22, -0.55, 0.52], r: [0.5, -0.5, 0.4] },
+      { p: [1.08, -0.6, -0.5], r: [-0.3, 0.5, 0.9] },
+      { p: [-0.45, -1.12, -0.3], r: [0.9, 0.3, -0.4] },
+      { p: [0.5, 0.52, -0.9], r: [0.1, 1.0, 0.7] },
+      { p: [-0.95, 0.92, -0.45], r: [0.4, 0.0, -0.8] },
+      { p: [1.38, 0.2, 0.38], r: [0.8, 0.6, 0.2] }
+    ];
+    for (var mi = 0; mi < mitoList.length; mi++) {
+      b.append(makeMito(), { position: mitoList[mi].p, rotation: mitoList[mi].r, scale: [0.95, 0.95, 0.95] });
+    }
+    parts.push({
+      id: 'mito', name: 'Митохондрии', label: 'Митохондрии', tag: 'Энергостанции', color: '#ff7a45',
+      anchor: [1.2, 1.15, 0.75], explode: [0.75, 1.25, 0.45],
+      desc: 'Овальные органоиды с двойной мембраной. Внутренняя мембрана образует складки-кристы, где идёт клеточное дыхание и синтез АТФ.',
+      func: 'Синтез АТФ — универсального источника энергии клетки.',
+      fact: 'У митохондрий есть собственная кольцевая ДНК и рибосомы. По симбиотической теории, они произошли от древних бактерий.',
+      builder: b
+    });
+
+    /* ЭПС */
+    b = new MB();
+    var erA = C('#2fbfa6'), erB = C('#5eead4');
+    for (var s = 0; s < 6; s++) {
+      var pts = [], baseR = 1.18 + s * 0.075;
+      for (var q = 0; q <= 30; q++) {
+        var t = q / 30, ang = -0.55 + t * 2.45;
+        var rr = baseR + 0.055 * Math.sin(t * 15 + s * 1.7);
+        var ex = nucC[0] + Math.cos(ang) * rr;
+        var ez = nucC[2] + Math.sin(ang) * rr * 0.95;
+        var ey = nucC[1] - 1.05 + t * 2.0 + 0.13 * Math.sin(t * 11 + s * 1.3) + (s - 2.5) * 0.03;
+        pts.push([ex, ey, ez]);
+      }
+      (function (sIdx) {
+        b.add(P.tube(pts, 0.058, 8, { caps: true, colorFn: function (tt) { return mixC(erA, erB, 0.25 + 0.5 * tt + 0.1 * Math.sin(sIdx)); } }), null);
+      })(s);
+    }
+    parts.push({
+      id: 'er', name: 'Эндоплазматическая сеть (ЭПС)', label: 'ЭПС', tag: 'Синтез и транспорт', color: '#2fbfa6',
+      anchor: [0.22, 0.28, 1.22], explode: [0.45, 0.15, -0.6],
+      desc: 'Сеть мембранных трубочек и полостей, связанная с ядерной оболочкой. На шероховатой ЭПС сидят рибосомы и синтезируются белки, гладкая ЭПС делает липиды и обезвреживает вещества.',
+      func: 'Синтез белков и липидов, транспорт веществ внутри клетки.',
+      fact: 'Мембраны ЭПС могут занимать до половины всех мембран клетки — это одна из самых больших «фабрик» организма.',
+      builder: b
+    });
+
+    /* аппарат Гольджи */
+    b = new MB();
+    var stack = new MB();
+    for (var g = 0; g < 5; g++) {
+      var rb = new MB(), R = 0.68 - g * 0.045, arcPts = [];
+      for (var a = 0; a <= 26; a++) {
+        var aa = -0.45 + (a / 26) * 2.35;
+        arcPts.push([R * Math.cos(aa), R * Math.sin(aa), (g - 2) * 0.115]);
+      }
+      var cG = mixHex('#ffd166', '#ff7b54', g / 4);
+      rb.add(P.tube(arcPts, 0.078, 8, { caps: true }), cG);
+      stack.append(rb);
+    }
+    var golgiXf = { position: [0.92, -0.6, 0.55], rotation: [0.35, -0.55, 0.2], scale: [1, 0.95, 0.5] };
+    b.append(stack, golgiXf);
+    b.add(P.sphere(0.075, 10, 7), C('#ffd166'), { position: [1.42, -0.72, 0.78] });
+    b.add(P.sphere(0.06, 10, 7), C('#ffb85c'), { position: [1.58, -0.55, 0.62] });
+    b.add(P.sphere(0.055, 10, 7), C('#ffcf80'), { position: [0.62, -1.12, 0.92] });
+    parts.push({
+      id: 'golgi', name: 'Аппарат Гольджи', label: 'Аппарат Гольджи', tag: 'Сортировочный центр', color: '#ffc857',
+      anchor: [1.0, -0.55, 0.86], explode: [1.35, -0.8, 0.75],
+      desc: 'Стопка уплощённых мембранных мешочков-цистерн. Дорабатывает белки и липиды, упаковывает их в пузырьки и отправляет по нужному адресу.',
+      func: 'Упаковка, сортировка и отправка веществ.',
+      fact: 'Открыт в 1898 году итальянским учёным Камилло Гольджи, который первым разглядел его в серебрённых препаратах.',
+      builder: b
+    });
+
+    /* лизосомы */
+    b = new MB();
+    var lyso = [
+      { p: [0.28, -1.22, 0.72], s: 0.21 },
+      { p: [-1.3, -0.82, 0.45], s: 0.18 },
+      { p: [1.55, -0.92, -0.05], s: 0.16 },
+      { p: [0.95, 1.42, -0.15], s: 0.15 }
+    ];
+    for (var li = 0; li < lyso.length; li++) {
+      var lp = lyso[li].p, ls = lyso[li].s;
+      b.add(P.sphere(ls, 18, 12), C('#9be564'), { position: lp });
+      b.add(P.sphere(ls * 0.26, 8, 6), C('#d9f99d'), { position: [lp[0] + ls * 0.55, lp[1] + ls * 0.45, lp[2] + ls * 0.55] });
+      b.add(P.sphere(ls * 0.2, 8, 6), C('#65c95a'), { position: [lp[0] - ls * 0.45, lp[1] - ls * 0.3, lp[2] + ls * 0.62] });
+    }
+    parts.push({
+      id: 'lysosome', name: 'Лизосомы', label: 'Лизосомы', tag: 'Переваривание', color: '#9be564',
+      anchor: [0.28, -1.2, 0.92], explode: [0.4, -1.45, 0.85],
+      desc: 'Маленькие пузырьки с пищеварительными ферментами. Расщепляют крупные молекулы, переваривают старые органоиды и попавшие в клетку частицы.',
+      func: 'Внутриклеточное переваривание и переработка.',
+      fact: 'Внутри лизосом кислая среда (pH около 4,5–5) — поэтому ферменты активны только там и не разрушают саму клетку.',
+      builder: b
+    });
+
+    /* рибосомы */
+    b = new MB();
+    var seed = 20241;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    var dots = 0, tries = 0;
+    var dotCol1 = C('#ffd166'), dotCol2 = C('#ffe8a3');
+    while (dots < 62 && tries < 500) {
+      tries++;
+      var dx = (rnd() * 2 - 1) * 1.95, dy = (rnd() * 2 - 1) * 1.8, dz = (rnd() * 2 - 1) * 1.95;
+      if ((dx * dx) / (1.88 * 1.88) + (dy * dy) / (1.72 * 1.72) + (dz * dz) / (1.88 * 1.88) > 1) continue;
+      if (Math.hypot(dx - nucC[0], dy - nucC[1], dz - nucC[2]) < 1.12) continue;
+      b.add(P.sphere(0.045 + rnd() * 0.012, 7, 5), dots % 2 ? dotCol2 : dotCol1, { position: [dx, dy, dz] });
+      dots++;
+    }
+    b.add(P.sphere(0.055, 8, 6), dotCol1, { position: [-0.42, -0.15, 1.62] });
+    b.add(P.sphere(0.05, 8, 6), dotCol2, { position: [-0.1, -0.32, 1.7] });
+    parts.push({
+      id: 'ribosome', name: 'Рибосомы', label: 'Рибосомы', tag: 'Белковые фабрики', color: '#ffd166',
+      anchor: [-0.38, -0.12, 1.72], explode: [-0.85, -0.35, 0.95],
+      desc: 'Мельчайшие немембранные органоиды из рибосомной РНК и белков. Читают матричную РНК и собирают из аминокислот молекулу белка.',
+      func: 'Синтез белка по матрице мРНК.',
+      fact: 'В одной клетке человека может быть до 10 миллионов рибосом. Диаметр каждой — всего 20–30 нм.',
+      builder: b
+    });
+
+    return {
+      parts: parts,
+      animate: function () {}
+    };
+  }
+
+  /* ================= ДНК ================= */
+  function buildDNA() {
+    var parts = [];
+    var R = 1.12, bp = 26, rise = 0.235, twist = 0.60;
+    var y0 = -((bp - 1) * rise) / 2;
+    var seq = ['A', 'T', 'G', 'C', 'T', 'A', 'C', 'G', 'A', 'T', 'G', 'C', 'T', 'A', 'G', 'C', 'A', 'T', 'C', 'G', 'G', 'C', 'T', 'A', 'A', 'T'];
+    var comp = { A: 'T', T: 'A', G: 'C', C: 'G' };
+    var baseNames = { A: 'Аденин (А)', T: 'Тимин (Т)', G: 'Гуанин (Г)', C: 'Цитозин (Ц)' };
+    var baseHex = { A: '#ff6b6b', T: '#5aa9ff', G: '#4ade80', C: '#facc15' };
+    var baseCol = { A: C('#ff6b6b'), T: C('#5aa9ff'), G: C('#4ade80'), C: C('#facc15') };
+
+    // остов: две цепи
+    var bb = new MB();
+    var s1 = [], s2 = [], nodes1 = [], nodes2 = [];
+    for (var i = 0; i < bp; i++) {
+      var a = i * twist, y = y0 + i * rise;
+      var x1 = R * Math.cos(a), z1 = R * Math.sin(a);
+      var x2 = R * Math.cos(a + Math.PI), z2 = R * Math.sin(a + Math.PI);
+      s1.push([x1, y, z1]); s2.push([x2, y, z2]);
+      var c1 = mixHex('#67e8f9', '#38bdf8', i / (bp - 1));
+      var c2 = mixHex('#c084fc', '#f472b6', i / (bp - 1));
+      bb.add(P.sphere(0.128, 10, 7), c1, { position: [x1, y, z1] });
+      bb.add(P.sphere(0.128, 10, 7), c2, { position: [x2, y, z2] });
+    }
+    bb.add(P.tube(s1, 0.098, 10, { caps: true, colorFn: function (t) { return mixHex('#67e8f9', '#3b82f6', t); } }), null);
+    bb.add(P.tube(s2, 0.098, 10, { caps: true, colorFn: function (t) { return mixHex('#c084fc', '#ec4899', t); } }), null);
+    parts.push({
+      id: 'backbone', name: 'Сахарно-фосфатный остов', label: 'Остов спирали', tag: 'Боковые цепи', color: '#67e8f9',
+      anchor: [R * Math.cos(4 * twist) + 0.05, y0 + 4 * rise + 0.15, R * Math.sin(4 * twist) + 0.1],
+      desc: 'Боковые «перила» двойной спирали из чередующихся остатков дезоксирибозы и фосфатных групп. Две цепи антипараллельны: одна идёт 5′→3′, другая — 3′→5′.',
+      func: 'Каркас молекулы; задаёт направление цепи.',
+      fact: 'Диаметр спирали ДНК — около 2 нм. На один виток приходится примерно 10 пар нуклеотидов.',
+      builder: bb
+    });
+
+    var baseBuilders = { A: new MB(), T: new MB(), G: new MB(), C: new MB() };
+    var baseAnchors = {};
+    for (var j = 0; j < bp; j++) {
+      var ang = j * twist, yy = y0 + j * rise;
+      var p1 = [R * Math.cos(ang), yy, R * Math.sin(ang)];
+      var p2 = [R * Math.cos(ang + Math.PI), yy, R * Math.sin(ang + Math.PI)];
+      var mid = [(p1[0] + p2[0]) / 2, yy, (p1[2] + p2[2]) / 2];
+      var b1 = seq[j], b2 = comp[b1];
+      var h1 = [p1[0] + (mid[0] - p1[0]) * 0.93, yy, p1[2] + (mid[2] - p1[2]) * 0.93];
+      var h2 = [p2[0] + (mid[0] - p2[0]) * 0.93, yy, p2[2] + (mid[2] - p2[2]) * 0.93];
+      baseBuilders[b1].add(P.cylinder(p1, h1, 0.065, 0.06, 10, true), baseCol[b1]);
+      baseBuilders[b2].add(P.cylinder(p2, h2, 0.065, 0.06, 10, true), baseCol[b2]);
+      if (!baseAnchors[b1]) baseAnchors[b1] = [(p1[0] + h1[0]) / 2, yy + 0.08, (p1[2] + h1[2]) / 2];
+      if (!baseAnchors[b2]) baseAnchors[b2] = [(p2[0] + h2[0]) / 2, yy + 0.08, (p2[2] + h2[2]) / 2];
+    }
+    var baseInfo = {
+      A: {
+        tag: 'Пуриновое основание',
+        desc: 'Аденин — пуриновое основание из двух колец. В ДНК всегда спаривается с тимином по принципу комплементарности.',
+        func: 'Образует две водородные связи с тимином.',
+        fact: 'Пара А–Т соединена двумя водородными связями, а Г–Ц — тремя, поэтому богатые Г–Ц участки ДНК прочнее.'
+      },
+      T: {
+        tag: 'Пиримидиновое основание',
+        desc: 'Тимин — пиримидиновое основание из одного кольца, комплементарное аденину. В РНК его место занимает урацил.',
+        func: 'Образует две водородные связи с аденином.',
+        fact: 'Тимин помогает клетке замечать повреждения ДНК: он «помечен» метильной группой.'
+      },
+      G: {
+        tag: 'Пуриновое основание',
+        desc: 'Гуанин — пуриновое основание, которое соединяется с цитозином тремя водородными связями. Эта пара прочнее, чем А–Т.',
+        func: 'Образует три водородные связи с цитозином.',
+        fact: 'Чем больше в участке ДНК пар Г–Ц, тем выше температура, при которой он плавится (расплетается).'
+      },
+      C: {
+        tag: 'Пиримидиновое основание',
+        desc: 'Цитозин — пиримидиновое основание, комплементарное гуанину. Может метилироваться — это один из способов эпигенетической регуляции.',
+        func: 'Образует три водородные связи с гуанином.',
+        fact: 'В геноме человека на пары Г–Ц приходится около 41% всех пар оснований.'
+      }
+    };
+    ['A', 'T', 'G', 'C'].forEach(function (letter) {
+      parts.push({
+        id: 'base' + letter, name: baseNames[letter], label: baseNames[letter].replace(/ \(.+\)/, ''), tag: baseInfo[letter].tag,
+        color: baseHex[letter], anchor: baseAnchors[letter] || [0, 0, 0],
+        desc: baseInfo[letter].desc, func: baseInfo[letter].func, fact: baseInfo[letter].fact,
+        builder: baseBuilders[letter]
+      });
+    });
+
+    return { parts: parts, animate: function () {} };
+  }
+
+  /* ================= БАКТЕРИЯ ================= */
+  function buildBacteria() {
+    var parts = [];
+
+    function shellBuilder(R, color) {
+      var mb = new MB();
+      mb.add(P.cylinder([-1.2, 0, 0], [1.2, 0, 0], R, R, 36, false), color);
+      mb.add(P.sphere(R, 36, 22), color, { position: [-1.2, 0, 0] });
+      mb.add(P.sphere(R, 36, 22), color, { position: [1.2, 0, 0] });
+      return mb;
+    }
+
+    parts.push({
+      id: 'capsule', name: 'Капсула', label: 'Капсула', tag: 'Наружный слой', color: '#7ef0c0',
+      opacity: 0.11, transparent: true, pickable: false, anchor: [-1.45, 0.82, 0.7],
+      desc: 'Слизистый слой из полисахаридов снаружи клеточной стенки. Защищает бактерию от высыхания и от иммунной системы хозяина.',
+      func: 'Защита и прикрепление к поверхностям.',
+      fact: 'Капсула помогает болезнетворным бактериям ускользать от фагоцитов — клеток-пожирателей иммунитета.',
+      builder: shellBuilder(1.23, C('#7ef0c0'))
+    });
+    parts.push({
+      id: 'wall', name: 'Клеточная стенка', label: 'Клеточная стенка', tag: 'Оболочка', color: '#a3e635',
+      opacity: 0.17, transparent: true, pickable: false, anchor: [-0.35, 0.98, 0.62],
+      desc: 'Прочный слой из муреина (пептидогликана). Придаёт клетке форму и защищает её от разрыва из-за осмотического давления.',
+      func: 'Форма и прочность клетки.',
+      fact: 'Пенициллин мешает бактериям строить клеточную стенку — и клетка лопается. У человека такой стенки нет.',
+      builder: shellBuilder(1.13, C('#a3e635'))
+    });
+    parts.push({
+      id: 'bactMembrane', name: 'Плазматическая мембрана', label: 'Мембрана', tag: 'Мембрана', color: '#22d3ee',
+      opacity: 0.26, transparent: true, pickable: false, anchor: [0.65, 0.86, 0.66],
+      desc: 'Тонкая полупроницаемая оболочка, которая регулирует поступление веществ в клетку и выведение наружу.',
+      func: 'Транспорт веществ и клеточное дыхание.',
+      fact: 'Дыхание у бактерий идёт прямо на мембране: митохондрий у них нет.',
+      builder: shellBuilder(1.04, C('#22d3ee'))
+    });
+
+    /* нуклеоид */
+    var b = new MB(), npts = [], N = 110;
+    for (var i = 0; i < N; i++) {
+      var u = i / N * Math.PI * 2;
+      var nx = 0.95 * Math.cos(u) + 0.18 * Math.cos(3 * u + 0.5) - 0.05;
+      var ny = 0.42 * Math.sin(u) * (0.8 + 0.35 * Math.cos(2 * u + 0.3)) + 0.16 * Math.sin(3 * u + 1.0);
+      var nz = 0.55 * Math.sin(2 * u + 0.4) + 0.18 * Math.sin(3 * u + 1.7);
+      npts.push([nx, ny, nz]);
+    }
+    b.add(P.tube(npts, 0.068, 9, {
+      closed: true, colorFn: function (t) { return mixHex('#fb7185', '#f97316', 0.5 + 0.5 * Math.sin(t * Math.PI * 4)); }
+    }), null);
+    parts.push({
+      id: 'nucleoid', name: 'Нуклеоид', label: 'Нуклеоид (ДНК)', tag: 'Наследственный материал', color: '#fb7185',
+      anchor: [0.15, 0.28, 0.62],
+      desc: 'Кольцевая молекула ДНК, лежащая прямо в цитоплазме. Она не окружена ядерной мембраной — это главное отличие прокариот.',
+      func: 'Хранение генетической информации.',
+      fact: 'ДНК бактерии обычно представляет собой одну кольцевую молекулу, а не несколько линейных хромосом, как у человека.',
+      builder: b
+    });
+
+    /* плазмиды */
+    b = new MB();
+    var plasmids = [
+      { c: [-0.85, -0.42, 0.42], r: 0.21, ax: [0.2, 1, 0.3] },
+      { c: [0.55, 0.48, -0.42], r: 0.18, ax: [1, 0.3, 0.2] },
+      { c: [0.95, -0.35, 0.42], r: 0.16, ax: [0.1, 0.2, 1] }
+    ];
+    for (var pl = 0; pl < plasmids.length; pl++) {
+      var pp = ringPoints(plasmids[pl].c, plasmids[pl].r, plasmids[pl].ax, 36);
+      b.add(P.tube(pp, 0.036, 7, { closed: true }), C('#f472b6'));
+    }
+    parts.push({
+      id: 'plasmid', name: 'Плазмиды', label: 'Плазмиды', tag: 'Дополнительная ДНК', color: '#f472b6',
+      anchor: [-0.85, -0.24, 0.6],
+      desc: 'Небольшие кольцевые молекулы ДНК, не связанные с основным геномом. Часто несут гены устойчивости к антибиотикам.',
+      func: 'Обмен полезными генами между бактериями.',
+      fact: 'Плазмиды могут передаваться от одной бактерии к другой — так устойчивость к антибиотикам распространяется очень быстро.',
+      builder: b
+    });
+
+    /* рибосомы */
+    b = new MB();
+    var seed = 7719;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    var cnt = 0, tries = 0, cA = C('#fde047'), cB = C('#fef08a');
+    while (cnt < 78 && tries < 700) {
+      tries++;
+      var rx = (rnd() * 2 - 1) * 1.72, ry = (rnd() * 2 - 1) * 0.86, rz = (rnd() * 2 - 1) * 0.86;
+      var lim = 0.86 * (1 - Math.pow(Math.max(0, (Math.abs(rx) - 0.9) / 1.0), 2) * 0.55);
+      if (ry * ry + rz * rz > lim * lim) continue;
+      b.add(P.sphere(0.042 + rnd() * 0.01, 7, 5), cnt % 2 ? cB : cA, { position: [rx, ry, rz] });
+      cnt++;
+    }
+    parts.push({
+      id: 'bactRibo', name: 'Рибосомы', label: 'Рибосомы', tag: 'Синтез белка', color: '#fde047',
+      anchor: [-0.55, -0.68, 0.5],
+      desc: 'Мелкие рибонуклеопротеидные частицы в цитоплазме, где идёт сборка белков.',
+      func: 'Синтез белка.',
+      fact: 'Бактериальные рибосомы (70S) отличаются от человеческих (80S) — на этом основано действие многих антибиотиков.',
+      builder: b
+    });
+
+    /* пили */
+    b = new MB();
+    var piliAnchor = null;
+    for (var pk = 0; pk < 34; pk++) {
+      var ang = pk * 2.39996 + 0.4, px = -1.05 + (pk / 33) * 2.1;
+      if (pk === 0) { ang = 0.95; px = -0.15; }
+      var dxr = 0, dyr = Math.cos(ang), dzr = Math.sin(ang);
+      var len = 0.28 + 0.24 * ((pk * 0.618) % 1);
+      if (pk === 0) { len = 0.52; }
+      var p0 = [px, dyr * 1.18, dzr * 1.18];
+      var p1 = [px + len * 0.14 * Math.sin(pk * 1.3), dyr * (1.18 + len * 0.55), dzr * (1.18 + len * 0.55)];
+      var p2 = [px + len * 0.28 * Math.sin(pk * 1.3 + 0.5), dyr * (1.18 + len), dzr * (1.18 + len)];
+      b.add(P.tube([p0, p1, p2], 0.025, 5, { radiusFn: function (t) { return 0.028 - 0.01 * t; }, caps: false }), C('#c4b5fd'));
+      if (pk === 0) piliAnchor = [p2[0], p2[1] + 0.06, p2[2] + 0.06];
+    }
+    parts.push({
+      id: 'pili', name: 'Пили (ворсинки)', label: 'Пили', tag: 'Поверхностные выросты', color: '#c4b5fd',
+      anchor: piliAnchor || [-0.1, 1.75, 0.6],
+      desc: 'Короткие белковые волоски на поверхности. Помогают прикрепляться к поверхностям и другим клеткам; особые половые пили участвуют в обмене ДНК.',
+      func: 'Прикрепление и обмен ДНК.',
+      fact: 'Пили помогают бактериям собираться в биоплёнки — устойчивые сообщества, которые трудно уничтожить.',
+      builder: b
+    });
+
+    /* жгутики */
+    b = new MB();
+    for (var f = 0; f < 2; f++) {
+      var fpts = [], turns = 2.3, flen = 3.0, baseY = f ? -0.15 : 0.15;
+      for (var k = 0; k <= 66; k++) {
+        var t = k / 66;
+        var amp = 0.04 + 0.36 * Math.min(1, t * 2.4);
+        var phase = f * Math.PI + t * turns * 2 * Math.PI;
+        fpts.push([-2.2 - t * flen, baseY * (1 - 0.55 * t) + amp * Math.sin(phase), amp * Math.cos(phase)]);
+      }
+      (function (ff) {
+        b.add(P.tube(fpts, 0.048, 8, {
+          radiusFn: function (t) { return 0.06 - 0.022 * t; }, caps: true,
+          colorFn: function (t) { return mixHex('#7dd3fc', '#a78bfa', 0.15 + 0.75 * t + (ff ? 0.1 : 0)); }
+        }), null);
+      })(f);
+    }
+    parts.push({
+      id: 'flagella', name: 'Жгутики', label: 'Жгутики', tag: 'Движение', color: '#7dd3fc',
+      anchor: [-4.15, 0.52, 0.25],
+      desc: 'Длинные спиральные выросты из белка флагеллина. Вращаясь, как пропеллер, они двигают бактерию в жидкой среде.',
+      func: 'Передвижение в жидкости.',
+      fact: 'Жгутик бактерии вращается со скоростью до 100 оборотов в секунду — быстрее многих электромоторов.',
+      builder: b
+    });
+
+    return {
+      parts: parts,
+      animate: function (rts, time) {
+        for (var i = 0; i < rts.length; i++) if (rts[i].def.id === 'flagella') rts[i].rot[0] = time * 5.2;
+      }
+    };
+  }
+
+  /* ================= НЕЙРОН ================= */
+  function buildNeuron() {
+    var parts = [];
+    var somaX = -2.7;
+
+    /* сома */
+    var b = new MB(), scol = C('#38bdf8');
+    b.add(P.sphere(0.92, 30, 20), scol, { position: [somaX, 0, 0] });
+    var bumps = [[-0.68, 0.48, 0.05, 0.3], [-0.76, -0.36, 0.1, 0.29], [-0.25, 0.78, -0.05, 0.27], [-0.2, -0.76, 0.05, 0.27], [0.78, 0, 0, 0.3]];
+    for (var bi = 0; bi < bumps.length; bi++) {
+      b.add(P.sphere(bumps[bi][3], 16, 10), scol, { position: [somaX + bumps[bi][0], bumps[bi][1], bumps[bi][2]] });
+    }
+    parts.push({
+      id: 'soma', name: 'Тело нейрона (сома)', label: 'Тело нейрона', tag: 'Центр клетки', color: '#38bdf8',
+      opacity: 0.72, transparent: true, pickable: true, anchor: [somaX + 0.1, 0.86, 0.35],
+      desc: 'Клеточное тело с ядром и органоидами. Здесь синтезируются белки и вещества, необходимые для передачи сигналов.',
+      func: 'Обмен веществ и обработка сигналов.',
+      fact: 'На теле и дендритах одного нейрона могут сходиться тысячи синапсов от других клеток.',
+      builder: b
+    });
+
+    /* ядро */
+    b = new MB();
+    b.add(P.sphere(0.42, 22, 16), C('#a78bfa'), { position: [somaX + 0.08, 0.05, 0.12] });
+    b.add(P.sphere(0.15, 14, 10), C('#f0abfc'), { position: [somaX + 0.16, 0.12, 0.3] });
+    parts.push({
+      id: 'neurNucleus', name: 'Ядро нейрона', label: 'Ядро', tag: 'Генетический центр', color: '#a78bfa',
+      anchor: [somaX + 0.2, 0.25, 0.58],
+      desc: 'Хранит ДНК нейрона. У зрелых нейронов оно уже не делится, но активно управляет синтезом белков.',
+      func: 'Управление жизнедеятельностью клетки.',
+      fact: 'Нейроны — одни из самых долгоживущих клеток: многие живут столько же, сколько человек.',
+      builder: b
+    });
+
+    /* дендриты */
+    b = new MB();
+    var dA = C('#67e8f9'), dB = C('#3b82f6');
+    function branch(ctrl, r0, r1) {
+      var pts = P.smooth(ctrl, 7);
+      var cc = mixHex('#67e8f9', '#3b82f6', 0.25);
+      b.add(P.tube(pts, 1, 9, {
+        caps: true, radiusFn: function (t) { return r0 + (r1 - r0) * t; },
+        colorFn: function (t) { return mixC(dA, dB, t); }
+      }), null);
+    }
+    branch([[somaX - 0.65, 0.45, 0.05], [-4.0, 0.95, 0.2], [-4.55, 1.3, 0.15], [-5.05, 1.5, 0.1]], 0.115, 0.03);
+    branch([[-4.0, 0.95, 0.2], [-4.25, 1.55, 0.1], [-4.55, 1.95, 0.15], [-4.9, 2.05, 0.1]], 0.07, 0.02);
+    branch([[-4.55, 1.3, 0.15], [-4.95, 1.25, 0.05], [-5.28, 1.08, 0.1]], 0.045, 0.018);
+    branch([[somaX - 0.76, -0.36, 0.1], [-4.15, -0.65, 0.2], [-4.8, -0.6, 0.15], [-5.35, -0.45, 0.1]], 0.11, 0.03);
+    branch([[-4.15, -0.65, 0.2], [-4.55, -1.15, 0.2], [-4.95, -1.35, 0.15], [-5.4, -1.5, 0.1]], 0.065, 0.02);
+    branch([[somaX - 0.25, 0.78, -0.05], [-3.15, 1.45, 0.05], [-3.45, 1.95, 0.0], [-3.75, 2.25, 0.05]], 0.09, 0.028);
+    branch([[-3.15, 1.45, 0.05], [-2.75, 1.85, 0.1], [-2.55, 2.2, 0.05]], 0.055, 0.02);
+    branch([[somaX - 0.2, -0.76, 0.05], [-3.05, -1.35, 0.1], [-3.3, -1.8, 0.05], [-3.6, -2.1, 0.1]], 0.085, 0.025);
+    branch([[somaX - 0.4, 0.1, -0.55], [-3.7, 0.35, -1.1], [-4.1, 0.2, -1.55]], 0.075, 0.025);
+    branch([[-3.7, 0.35, -1.1], [-4.0, 0.85, -1.35], [-4.3, 0.95, -1.55]], 0.05, 0.018);
+    parts.push({
+      id: 'dendrites', name: 'Дендриты', label: 'Дендриты', tag: 'Приём сигналов', color: '#22d3ee',
+      anchor: [-4.2, 1.42, 0.3],
+      desc: 'Ветвящиеся отростки, которые принимают сигналы от других нейронов и передают их к телу клетки.',
+      func: 'Приём сигналов и проведение их к соме.',
+      fact: 'У некоторых нейронов мозжечка дендритное дерево так разветвлено, что принимает до 200 000 сигналов.',
+      builder: b
+    });
+
+    function axonY(x) { var t = (x + 1.85) / 6.7; return 0.12 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))); }
+
+    /* аксон */
+    b = new MB();
+    var apts = [];
+    for (var ai = 0; ai <= 18; ai++) {
+      var ax = -1.85 + ai / 18 * 6.7;
+      apts.push([ax, axonY(ax), 0]);
+    }
+    b.add(P.tube(apts, 1, 12, {
+      caps: true, radiusFn: function (t) { return 0.16 - 0.085 * t; },
+      colorFn: function (t) { return mixHex('#93c5fd', '#60a5fa', t); }
+    }), null);
+    parts.push({
+      id: 'axon', name: 'Аксон', label: 'Аксон', tag: 'Передача сигнала', color: '#60a5fa',
+      anchor: [-0.72, 0.02, 0.22],
+      desc: 'Один длинный отросток, по которому нервный импульс идёт от тела клетки к другим клеткам.',
+      func: 'Проведение импульса от сомы к окончаниям.',
+      fact: 'Самые длинные аксоны человека тянутся от спинного мозга до мышц стопы — больше метра.',
+      builder: b
+    });
+
+    /* миелиновая оболочка */
+    b = new MB();
+    var segs = 7, xStart = -1.45, xEnd = 4.65, pitch = (xEnd - xStart) / segs;
+    for (var si = 0; si < segs; si++) {
+      var cx = xStart + pitch * (si + 0.5), cy = axonY(cx) + 0.02;
+      var mc = mixHex('#fde68a', '#f59e0b', si / (segs - 1));
+      b.append(capsuleMB([cx - 0.125, cy, 0], [cx + 0.125, cy, 0], 0.235, mc, 18));
+      b.add(P.sphere([0.11, 0.065, 0.085], 10, 7), C('#d97706'), { position: [cx + 0.03, cy + 0.22, 0.06] });
+    }
+    parts.push({
+      id: 'myelin', name: 'Миелиновая оболочка', label: 'Миелиновая оболочка', tag: 'Изоляция', color: '#fbbf24',
+      anchor: [1.6, 0.52, 0.25],
+      desc: 'Жировые «муфты» из мембран шванновских клеток, покрывающие аксон. Между соседними муфтами остаются открытые участки — перехваты Ранвье.',
+      func: 'Изоляция аксона и ускорение импульса.',
+      fact: 'Импульс «перепрыгивает» от перехвата к перехвату — это сальтаторное проведение, оно разгоняет сигнал до 120 м/с.',
+      builder: b
+    });
+
+    /* окончания аксона */
+    b = new MB();
+    var tA = C('#f472b6'), tB = C('#fb7185');
+    function term(ctrl, r0, r1) {
+      var pts = P.smooth(ctrl, 6);
+      b.add(P.tube(pts, 1, 8, { caps: true, radiusFn: function (t) { return r0 + (r1 - r0) * t; }, colorFn: function (t) { return mixC(tA, tB, t); } }), null);
+    }
+    function bulb(p, r) {
+      b.add(P.sphere(r, 14, 10), C('#fb7185'), { position: p });
+      b.add(P.sphere(r * 0.38, 8, 6), C('#fecdd3'), { position: [p[0] + r * 0.35, p[1] + r * 0.35, p[2] + r * 0.45] });
+    }
+    term([[4.82, axonY(4.82), 0], [5.2, 0.14, 0.08], [5.5, 0.42, 0.12]], 0.085, 0.035); bulb([5.56, 0.48, 0.12], 0.15);
+    term([[5.36, 0.32, 0.1], [5.65, 0.28, 0.06], [5.82, 0.27, 0.05]], 0.045, 0.025); bulb([5.86, 0.27, 0.05], 0.095);
+    term([[4.82, axonY(4.82), 0], [5.25, 0.02, 0.0], [5.65, 0.07, 0.04]], 0.085, 0.035); bulb([5.72, 0.08, 0.04], 0.14);
+    term([[5.5, 0.05, 0.03], [5.72, -0.04, 0.0], [5.9, -0.13, -0.02]], 0.045, 0.025); bulb([5.95, -0.14, -0.02], 0.09);
+    term([[4.82, axonY(4.82), 0], [5.2, -0.12, -0.06], [5.48, -0.42, -0.1]], 0.085, 0.035); bulb([5.54, -0.48, -0.1], 0.15);
+    term([[5.34, -0.32, -0.08], [5.6, -0.34, -0.1], [5.78, -0.35, -0.12]], 0.045, 0.025); bulb([5.83, -0.35, -0.12], 0.09);
+    parts.push({
+      id: 'terminals', name: 'Окончания аксона (синапсы)', label: 'Окончания аксона', tag: 'Выход сигнала', color: '#fb7185',
+      anchor: [5.56, 0.62, 0.22],
+      desc: 'Разветвлённые окончания с пузырьками нейромедиаторов. Здесь электрический сигнал превращается в химический и передаётся следующей клетке.',
+      func: 'Передача сигнала другому нейрону или клетке-мишени.',
+      fact: 'В синапсе импульс заставляет пузырьки выделить молекулы-нейромедиаторы в щель шириной всего 20–40 нм.',
+      builder: b
+    });
+
+    /* нервные импульсы (декоративные, не изучаются) */
+    for (var pi = 0; pi < 3; pi++) {
+      var pb = new MB();
+      pb.add(P.sphere(0.105, 16, 10), C('#fff7ae'));
+      parts.push({
+        id: 'pulse' + pi, name: 'Нервный импульс', pulseIndex: pi, glow: 1.7, learnable: false,
+        pickable: false, hotspots: false, position: [-1.3, 0.3, 0.06], builder: pb
+      });
+    }
+
+    return {
+      parts: parts,
+      animate: function (rts, time) {
+        for (var i = 0; i < rts.length; i++) {
+          var rt = rts[i];
+          if (rt.def.pulseIndex === undefined) continue;
+          var u = ((time * 0.42 + rt.def.pulseIndex / 3) % 1 + 1) % 1;
+          var x = -1.35 + u * 6.25;
+          rt.pos[0] = x; rt.pos[1] = axonY(Math.min(x, 4.85)) + 0.30; rt.pos[2] = 0.05;
+        }
+      }
+    };
+  }
+
+  /* ================= БАКТЕРИОФАГ ================= */
+  function icosaPrim(radius, colA, colB) {
+    var t = (1 + Math.sqrt(5)) / 2;
+    var raw = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+    var v = raw.map(function (p) { return E.math.norm3(p).map(function (c) { return c * radius; }); });
+    var faces = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    var pos = [], nor = [], idx = [], colors = [];
+    for (var f = 0; f < faces.length; f++) {
+      var a = v[faces[f][0]], b = v[faces[f][1]], c = v[faces[f][2]];
+      var n = E.math.cross3(E.math.sub3(b, a), E.math.sub3(c, a));
+      var cen = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+      if (E.math.dot3(n, cen) < 0) { var tmp = b; b = c; c = tmp; n = [-n[0], -n[1], -n[2]]; }
+      n = E.math.norm3(n);
+      var tt = Math.max(0, Math.min(1, (cen[1] / radius + 1) / 2));
+      var base = mixC(colA, colB, 1 - tt);
+      var fac = 0.84 + 0.24 * (((f * 7) % 5) / 4);
+      var col = [Math.min(1, base[0] * fac), Math.min(1, base[1] * fac), Math.min(1, base[2] * fac)];
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      nor.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
+      colors.push(col, col, col);
+      var bi = f * 3; idx.push(bi, bi + 1, bi + 2);
+    }
+    return { pos: pos, nor: nor, idx: idx, colors: colors };
+  }
+
+  function buildVirus() {
+    var parts = [];
+
+    /* капсид */
+    var b = new MB();
+    var ico = icosaPrim(1.1, C('#5eead4'), C('#818cf8'));
+    b.add(ico, null, { position: [0, 1.35, 0], rotation: [0.25, 0.35, 0.1] });
+    parts.push({
+      id: 'capsid', name: 'Капсид (головка)', label: 'Капсид', tag: 'Белковая оболочка', color: '#5eead4',
+      opacity: 0.62, transparent: true, pickable: true, anchor: [-0.72, 1.82, 0.48],
+      desc: 'Икосаэдрическая головка из белковых молекул-капсомеров. Защищает генетический материал и помогает вирусу прикрепиться к бактерии.',
+      func: 'Защита генома и доставка его в клетку-хозяина.',
+      fact: 'Головка многих фагов устроена как двадцатигранник — икосаэдр: такая форма прочна и экономична.',
+      builder: b
+    });
+
+    /* геном */
+    b = new MB();
+    var gpts = [], GN = 80;
+    for (var i = 0; i < GN; i++) {
+      var u = i / GN * Math.PI * 2;
+      gpts.push([
+        0.54 * Math.cos(u) + 0.16 * Math.cos(3 * u + 0.4),
+        1.35 + 0.42 * Math.sin(u) * (0.7 + 0.3 * Math.cos(2 * u)),
+        0.46 * Math.sin(2 * u + 0.5) + 0.14 * Math.sin(3 * u + 0.9)
+      ]);
+    }
+    b.add(P.tube(gpts, 0.06, 8, { closed: true, colorFn: function (t) { return mixHex('#fb923c', '#f43f5e', 0.5 + 0.5 * Math.sin(t * Math.PI * 4)); } }), null);
+    parts.push({
+      id: 'genome', name: 'Геном (ДНК)', label: 'ДНК', tag: 'Наследственный материал', color: '#fb923c',
+      anchor: [0.1, 1.12, 0.58],
+      desc: 'Внутри головки плотно упакована молекула ДНК. У бактериофагов она часто линейная и содержит гены, нужные для сборки новых вирусов.',
+      func: 'Хранит программу производства новых вирусов.',
+      fact: 'Геном фага впрыскивается в бактерию как шприц: головка остаётся снаружи, а ДНК оказывается внутри.',
+      builder: b
+    });
+
+    /* хвостовой чехол */
+    b = new MB();
+    b.add(P.cylinder([0, 0.36, 0], [0, 0.2, 0], 0.3, 0.36, 24, true), C('#a78bfa'));
+    b.add(P.cylinder([0, 0.2, 0], [0, -1.14, 0], 0.2, 0.2, 24, true), C('#818cf8'));
+    var helix = [];
+    for (var h = 0; h <= 90; h++) {
+      var ht = h / 90, ha = ht * 4 * Math.PI * 2;
+      helix.push([Math.cos(ha) * 0.21, 0.13 - ht * 1.2, Math.sin(ha) * 0.21]);
+    }
+    b.add(P.tube(helix, 0.03, 6, { caps: true }), C('#c7d2fe'));
+    parts.push({
+      id: 'sheath', name: 'Хвостовой чехол', label: 'Хвостовой чехол', tag: 'Молекулярный шприц', color: '#818cf8',
+      anchor: [0.28, -0.42, 0.34],
+      desc: 'Полый белковый цилиндр между головкой и базальной пластинкой. При заражении он сокращается и проталкивает ДНК через оболочку бактерии.',
+      func: 'Проводит ДНК в клетку бактерии.',
+      fact: 'Хвост бактериофага T4 работает как молекулярный шприц: при заражении чехол сжимается почти вдвое.',
+      builder: b
+    });
+
+    /* базальная пластинка */
+    b = new MB();
+    b.add(P.cylinder([0, -1.13, 0], [0, -1.29, 0], 0.57, 0.5, 6, true), C('#c084fc'));
+    for (var sk = 0; sk < 6; sk++) {
+      var sa = sk * Math.PI / 3, sx = Math.cos(sa) * 0.48, sz = Math.sin(sa) * 0.48;
+      b.add(P.cylinder([sx, -1.29, sz], [sx * 1.22, -1.46, sz * 1.22], 0.055, 0.015, 8, true), C('#e879f9'));
+    }
+    parts.push({
+      id: 'baseplate', name: 'Базальная пластинка', label: 'Базальная пластинка', tag: 'Якорь и спусковой крючок', color: '#c084fc',
+      anchor: [-0.46, -1.2, 0.3],
+      desc: 'Шестиугольная площадка внизу хвоста с шипами. Служит якорем и «кнопкой запуска»: после прикрепления запускает сокращение чехла.',
+      func: 'Прикрепление к бактерии и запуск заражения.',
+      fact: 'Базальная пластинка узнаёт подходящую бактерию по молекулам на её поверхности.',
+      builder: b
+    });
+
+    /* хвостовые волокна */
+    b = new MB();
+    for (var lk = 0; lk < 6; lk++) {
+      var la = lk * Math.PI / 3 + Math.PI / 6, ca = Math.cos(la), sn = Math.sin(la);
+      var ctrl = [
+        [ca * 0.42, -1.28, sn * 0.42],
+        [ca * 0.8, -1.5, sn * 0.8],
+        [ca * 1.02, -1.9, sn * 1.02],
+        [ca * 1.32, -2.25, sn * 1.32],
+        [ca * 1.52, -2.66, sn * 1.52]
+      ];
+      var lpts = P.smooth(ctrl, 5);
+      b.add(P.tube(lpts, 1, 8, {
+        caps: true, radiusFn: function (t) { return 0.06 - 0.028 * t; },
+        colorFn: function (t) { return mixHex('#f0abfc', '#67e8f9', t); }
+      }), null);
+      b.add(P.sphere(0.085, 12, 8), C('#f0abfc'), { position: [ca * 1.02, -1.9, sn * 1.02] });
+      b.add(P.sphere(0.078, 12, 8), C('#67e8f9'), { position: [ca * 1.52, -2.66, sn * 1.52] });
+    }
+    parts.push({
+      id: 'fibers', name: 'Хвостовые волокна', label: 'Хвостовые волокна', tag: 'Поиск хозяина', color: '#f0abfc',
+      anchor: [0.95, -1.97, 0.62],
+      desc: 'Шесть гибких «лапок», которыми фаг сначала касается бактерии и закрепляется на ней.',
+      func: 'Поиск и узнавание бактерии-хозяина.',
+      fact: 'Волокна распознают рецепторы на поверхности бактерии — поэтому фаг атакует только определённые виды.',
+      builder: b
+    });
+
+    return { parts: parts, animate: function () {} };
+  }
+
+  /* ================= СПИСОК МОДЕЛЕЙ ================= */
+  window.BIO_MODELS = [
+    {
+      id: 'cell', name: 'Животная клетка', tab: 'Клетка', badge: 'Эукариотическая клетка', accent: '#4cc9f0', hasExplode: true,
+      camera: { yaw: 0.42, pitch: 0.22, target: [0, -0.05, 0], fitV: 2.95, fitH: 2.75, margin: 1.1, explodeZoom: 0.42 },
+      build: buildCell
+    },
+    {
+      id: 'dna', name: 'ДНК', tab: 'ДНК', badge: 'Двойная спираль', accent: '#c084fc', hasExplode: false,
+      camera: { yaw: 0.25, pitch: 0.06, target: [0, 0, 0], fitV: 3.55, fitH: 1.8, margin: 1.08 },
+      build: buildDNA
+    },
+    {
+      id: 'bacteria', name: 'Бактерия', tab: 'Бактерия', badge: 'Прокариотическая клетка', accent: '#a3e635', hasExplode: false,
+      camera: { yaw: 0.32, pitch: 0.22, target: [-1.15, 0, 0], fitV: 2.0, fitH: 4.45, margin: 1.08 },
+      build: buildBacteria
+    },
+    {
+      id: 'neuron', name: 'Нейрон', tab: 'Нейрон', badge: 'Нервная клетка', accent: '#fbbf24', hasExplode: false,
+      camera: { yaw: 0.12, pitch: 0.12, target: [0.22, 0, 0], fitV: 2.45, fitH: 5.55, margin: 1.08 },
+      build: buildNeuron
+    },
+    {
+      id: 'virus', name: 'Бактериофаг', tab: 'Вирус', badge: 'Вирус бактерий', accent: '#c084fc', hasExplode: false,
+      camera: { yaw: 0.3, pitch: 0.14, target: [0, -0.12, 0], fitV: 2.95, fitH: 1.85, margin: 1.08 },
+      build: buildVirus
+    }
+  ];
+})();
