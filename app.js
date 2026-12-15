@@ -127,30 +127,75 @@
     }).join('');
   }
 
-  /* ---------- информационная панель ---------- */
-  function emptyPanelHTML() {
-    return '<div class="panel-empty">' +
-      '<div class="empty-ico">👆</div>' +
-      '<h4>Выберите структуру</h4>' +
-      '<p>Нажмите на часть 3D-модели или на её подпись — здесь появится описание, функция и интересный факт.</p>' +
-      '<ul class="empty-steps">' +
-      '<li><span>1</span> Покрутите модель пальцем или мышью</li>' +
-      '<li><span>2</span> Нажмите на любой органоид или деталь</li>' +
-      '<li><span>3</span> Соберите все ' + TOTAL + ' структур</li>' +
-      '</ul></div>';
+  /* ---------- карточка структуры ---------- */
+  var sheetTimer = null;
+
+  function sheetHide() {
+    var sheet = $('partSheet');
+    var wrap = $('canvasWrap');
+    if (!sheet) return;
+    sheet.classList.remove('is-open');
+    sheet.setAttribute('aria-hidden', 'true');
+    if (wrap) wrap.classList.remove('sheet-open');
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(function () { sheet.hidden = true; }, 320);
   }
+
+  function sheetShow() {
+    var sheet = $('partSheet');
+    var wrap = $('canvasWrap');
+    if (!sheet) return;
+    clearTimeout(sheetTimer);
+    sheet.hidden = false;
+    sheet.setAttribute('aria-hidden', 'false');
+    if (wrap) wrap.classList.add('sheet-open');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { sheet.classList.add('is-open'); });
+    });
+  }
+
+  function ensureStageInView() {
+    var wrap = $('canvasWrap');
+    if (!wrap) return;
+    var r = wrap.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight + 20) {
+      wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
   function renderInfo(part) {
-    var host = $('infoScroll');
-    if (!part) { host.innerHTML = emptyPanelHTML(); return; }
-    var key = state.modelId + ':' + part.id;
-    host.innerHTML =
-      '<span class="info-kicker" style="--c:' + part.color + '"><i></i>' + esc(part.tag || 'Структура') + '</span>' +
+    var body = $('partSheetBody');
+    if (!body) return;
+    if (!part) { sheetHide(); return; }
+    var m = currentModel(), parts = learnableParts(m);
+    var idx = -1;
+    for (var i = 0; i < parts.length; i++) if (parts[i].id === part.id) { idx = i; break; }
+    var studied = !!state.studied[state.modelId + ':' + part.id];
+    body.innerHTML =
+      '<div class="ps-head">' +
+        '<span class="info-kicker" style="--c:' + part.color + '"><i></i>' + esc(part.tag || 'Структура') + '</span>' +
+        '<span class="ps-count">' + (studied ? '✓ ' : '') + (idx + 1) + ' / ' + parts.length + '</span>' +
+      '</div>' +
       '<h4 class="info-title">' + esc(part.name) + '</h4>' +
       '<p class="info-desc">' + esc(part.desc) + '</p>' +
       '<div class="info-block"><div class="info-label">Какую работу выполняет</div><div class="info-text">' + esc(part.func) + '</div></div>' +
       '<div class="fact-box"><span class="fact-ico">💡</span><div><b>Это интересно</b>' + esc(part.fact) + '</div></div>' +
-      (state.studied[key] ? '<div class="learned-note">✓ Структура добавлена в изученные</div>' : '');
-    host.scrollTop = 0;
+      '<div class="ps-foot">' +
+        '<button type="button" class="ps-nav ps-prev" data-ps-prev aria-label="Предыдущая структура">←</button>' +
+        '<button type="button" class="ps-nav ps-next" data-ps-next>Следующая структура →</button>' +
+      '</div>';
+    body.scrollTop = 0;
+    sheetShow();
+  }
+
+  function partStep(dir) {
+    var m = currentModel(), parts = learnableParts(m);
+    if (!parts.length) return;
+    var idx = -1;
+    for (var i = 0; i < parts.length; i++) if (parts[i].id === state.selectedId) { idx = i; break; }
+    if (idx < 0) idx = 0;
+    else idx = (idx + dir + parts.length) % parts.length;
+    selectPartById(parts[idx].id);
   }
 
   /* ---------- выбор структуры ---------- */
@@ -165,7 +210,7 @@
         updateProgressUI();
         var done = learnedCount();
         if (done === TOTAL) showToast('🏆 Все ' + TOTAL + ' структур изучены! Ты прошёл лабораторию полностью.');
-        else showToast('✓ ' + part.name + ' — изучено ' + done + ' из ' + TOTAL);
+        else if (done % 10 === 0) showToast('✓ Изучено ' + done + ' из ' + TOTAL + ' структур');
       }
       renderInfo(part);
     } else {
@@ -178,9 +223,15 @@
 
   function selectPartById(id) {
     var renderer = window.__bioRenderer;
-    if (!renderer || !renderer.gl) return;
-    for (var i = 0; i < renderer.parts.length; i++) {
-      if (renderer.parts[i].def.id === id) { renderer.select(i, true); return; }
+    if (renderer && renderer.gl) {
+      for (var i = 0; i < renderer.parts.length; i++) {
+        if (renderer.parts[i].def.id === id) { renderer.select(i, true); ensureStageInView(); return; }
+      }
+      return;
+    }
+    var parts = learnableParts(currentModel());
+    for (var j = 0; j < parts.length; j++) {
+      if (parts[j].id === id) { onSelect(parts[j]); ensureStageInView(); return; }
     }
   }
 
@@ -189,6 +240,9 @@
     var m = currentModel();
     $('modelBadge').textContent = m.badge;
     $('modelName').textContent = m.name;
+    var gb = $('guideBadge'), ga = $('guideAbout');
+    if (gb) gb.textContent = m.badge;
+    if (ga) ga.textContent = m.about || '';
     document.querySelector('.stage-card').style.setProperty('--accent', m.accent);
     var hasEx = !!m.hasExplode;
     $('explodeRow').hidden = !hasEx;
@@ -452,6 +506,21 @@
       if (b) selectPartById(b.getAttribute('data-part'));
     });
 
+    /* карточка структуры: закрыть, следующая, предыдущая */
+    var sheetEl = $('partSheet');
+    if (sheetEl) {
+      sheetEl.addEventListener('click', function (e) {
+        if (e.target.closest('[data-ps-close]')) {
+          var r = window.__bioRenderer;
+          if (r && r.gl) r.select(-1, true);
+          else onSelect(null);
+          return;
+        }
+        if (e.target.closest('[data-ps-next]')) { partStep(1); return; }
+        if (e.target.closest('[data-ps-prev]')) { partStep(-1); return; }
+      });
+    }
+
     /* тест: делегирование */
     $('quizCard').addEventListener('click', function (e) {
       var opt = e.target.closest('.quiz-opt');
@@ -465,6 +534,33 @@
     renderChips();
     renderInfo(null);
     updateProgressUI();
+
+    /* подсветка текущего раздела в меню */
+    var navLinks = document.querySelectorAll('.main-nav a');
+    var navMap = {};
+    for (var ni = 0; ni < navLinks.length; ni++) {
+      var href = navLinks[ni].getAttribute('href') || '';
+      if (href.charAt(0) === '#' && href.length > 1) {
+        var secId = href.slice(1);
+        if (document.getElementById(secId)) navMap[secId] = navLinks[ni];
+      }
+    }
+    if ('IntersectionObserver' in window) {
+      var navSpy = new IntersectionObserver(function (entries) {
+        for (var k = 0; k < entries.length; k++) {
+          var entry = entries[k];
+          var link = navMap[entry.target.id];
+          if (!link) continue;
+          if (entry.isIntersecting) {
+            for (var key in navMap) navMap[key].classList.remove('is-active');
+            link.classList.add('is-active');
+          } else {
+            link.classList.remove('is-active');
+          }
+        }
+      }, { rootMargin: '-38% 0px -55% 0px', threshold: 0 });
+      for (var key2 in navMap) navSpy.observe(document.getElementById(key2));
+    }
 
     /* появление блоков при скролле */
     if ('IntersectionObserver' in window && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {

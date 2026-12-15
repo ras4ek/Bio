@@ -1159,41 +1159,49 @@
   window.BIO_MODELS = [
     {
       id: 'cell', name: 'Животная клетка', tab: 'Клетка', badge: 'Эукариотическая клетка', accent: '#4cc9f0', hasExplode: true,
+      about: 'Клетка человека и животных — без клеточной стенки и хлоропластов. Внутри работают ядро, митохондрии, ЭПС, Гольджи и лизосомы: у каждого своя задача.',
       camera: { yaw: 0.42, pitch: 0.22, target: [0, -0.05, 0], fitV: 2.95, fitH: 2.75, margin: 1.1, explodeZoom: 0.42 },
       build: buildCell
     },
     {
       id: 'plant', name: 'Растительная клетка', tab: 'Растение', badge: 'Фотосинтезирующая клетка', accent: '#86efac', hasExplode: true,
+      about: 'Клетка растения: жёсткая стенка из целлюлозы, большая центральная вакуоль и хлоропласты. Найди три отличия от животной клетки.',
       camera: { yaw: 0.46, pitch: 0.24, target: [0, 0, 0], fitV: 2.55, fitH: 2.55, margin: 1.1, explodeZoom: 0.38 },
       build: buildPlantCell
     },
     {
       id: 'dna', name: 'ДНК', tab: 'ДНК', badge: 'Двойная спираль', accent: '#c084fc', hasExplode: false,
+      about: 'Двойная спираль ДНК: две цепи и четыре основания. Найди пары А–Т и Г–Ц — комплементарные связи держат спираль.',
       camera: { yaw: 0.25, pitch: 0.06, target: [0, 0, 0], fitV: 3.55, fitH: 1.8, margin: 1.08 },
       build: buildDNA
     },
     {
       id: 'bacteria', name: 'Бактерия', tab: 'Бактерия', badge: 'Прокариотическая клетка', accent: '#a3e635', hasExplode: false,
+      about: 'Бактерия — прокариот: оформленного ядра нет, зато есть кольцевая ДНК в нуклеоиде, рибосомы, жгутики и капсула.',
       camera: { yaw: 0.32, pitch: 0.22, target: [-1.15, 0, 0], fitV: 2.0, fitH: 4.45, margin: 1.08 },
       build: buildBacteria
     },
     {
       id: 'neuron', name: 'Нейрон', tab: 'Нейрон', badge: 'Нервная клетка', accent: '#fbbf24', hasExplode: false,
+      about: 'Нейрон: тело с ядром, дендриты для приёма сигналов и длинный аксон. По аксону бегут электрические импульсы.',
       camera: { yaw: 0.12, pitch: 0.12, target: [0.22, 0, 0], fitV: 2.45, fitH: 5.55, margin: 1.08 },
       build: buildNeuron
     },
     {
       id: 'virus', name: 'Бактериофаг', tab: 'Вирус', badge: 'Вирус бактерий', accent: '#c084fc', hasExplode: false,
+      about: 'Бактериофаг — вирус, который атакует бактерии. Своих органоидов у него нет: только капсид с ДНК, воротничок, хвост и волокна.',
       camera: { yaw: 0.3, pitch: 0.14, target: [0, -0.12, 0], fitV: 2.95, fitH: 1.85, margin: 1.08 },
       build: buildVirus
     },
     {
       id: 'chloroplast', name: 'Хлоропласт', tab: 'Хлоропласт', badge: 'Органоид фотосинтеза', accent: '#4ade80', hasExplode: false,
+      about: 'Хлоропласт — органоид фотосинтеза. Внутри лежат стопки тилакоидов с хлорофиллом, а ещё есть собственная ДНК и рибосомы.',
       camera: { yaw: 0.55, pitch: 0.5, target: [0, 0, 0], fitV: 1.2, fitH: 1.75, margin: 1.1 },
       build: buildChloroplast
     },
     {
       id: 'flower', name: 'Цветок', tab: 'Цветок', badge: 'Генеративный орган растения', accent: '#f472b6', hasExplode: false,
+      about: 'Цветок — орган размножения растения. Найди тычинки, пестик и завязь: после опыления из завязи получится плод, а из семязачатков — семена.',
       camera: { yaw: 0.35, pitch: 0.2, target: [0, -0.68, 0], fitV: 1.95, fitH: 1.62, margin: 1.1 },
       build: buildFlower
     }

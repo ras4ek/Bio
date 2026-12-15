@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#061014">
-  <meta name="description" content="БиоЛаб — курс биологии от нуля до профи: 5 ступеней, 15 уроков, 8 интерактивных 3D-моделей, тесты, словарь и сертификат. Работает офлайн.">
+  <meta name="description" content="БиоЛаб — курс биологии от нуля до профи: 5 ступеней, 15 уроков, 8 интерактивных 3D-моделей, тесты, словарь и подготовка к официальному экзамену. Работает офлайн.">
   <title>БиоЛаб — биология от нуля до профи</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237cf29b'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23071014'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='url(%23g)'/%3E%3Ccircle cx='46' cy='20' r='3.5' fill='%237cf29b'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
@@ -53,10 +53,10 @@
       <div class="hero-copy">
         <div class="eyebrow"><span class="eyebrow-dot"></span> Курс биологии · от нуля до профи</div>
         <h1>Биология, которую можно <span class="grad-text">понять</span></h1>
-        <p class="lead">Пять ступеней от клетки до эволюции: короткие уроки, настоящие 3D-модели и тесты с объяснениями. В конце — финальный экзамен и именной сертификат.</p>
+        <p class="lead">Пять ступеней от клетки до эволюции: короткие уроки, настоящие 3D-модели и тесты с объяснениями. В конце — итоговый экзамен, который покажет готовность к официальной аттестации.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="#course">
-            Начать курс
+          <a class="btn btn-primary" href="#course" id="heroStart">
+            <span id="heroStartLabel">Начать курс</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
           <a class="btn btn-ghost" href="#lab">3D-лаборатория</a>
@@ -84,15 +84,39 @@
         </div>
         <div class="float-chip chip-1"><span class="chip-ico">🧬</span> 15 уроков</div>
         <div class="float-chip chip-2"><span class="chip-ico">🖐</span> 8 моделей в 3D</div>
-        <div class="float-chip chip-3"><span class="chip-ico">🎓</span> Сертификат</div>
+        <div class="float-chip chip-3"><span class="chip-ico">🎓</span> Подготовка к экзамену</div>
+      </div>
+    </section>
+
+    <!-- ROUTE -->
+    <section class="route-strip" aria-label="С чего начать">
+      <div class="route-inner">
+        <div class="route-head">
+          <span class="route-kicker">С чего начать</span>
+          <p>Три шага, чтобы не потеряться. Большая кнопка в курсе всегда подскажет, что делать дальше.</p>
+        </div>
+        <div class="route-cards">
+          <a class="route-card" href="#course">
+            <span class="route-num">1</span>
+            <span class="route-copy"><b>Уроки</b><span>Короткая теория по ступеням</span></span>
+          </a>
+          <a class="route-card" href="#lab">
+            <span class="route-num">2</span>
+            <span class="route-copy"><b>3D-модели</b><span>Нажми на часть — откроется карточка</span></span>
+          </a>
+          <a class="route-card" href="#exam">
+            <span class="route-num">3</span>
+            <span class="route-copy"><b>Экзамен</b><span>Проверь готовность к аттестации</span></span>
+          </a>
+        </div>
       </div>
     </section>
 
     <!-- COURSE -->
     <section class="section course-section" id="course">
       <div class="section-head">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> Обучение</div>
-        <h2>Путь от первой клетки до <span class="grad-text">сертификата</span></h2>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> 01 · Обучение</div>
+        <h2>Путь от первой клетки до <span class="grad-text">готовности к экзамену</span></h2>
         <p>Пять ступеней подряд: теория, 3D-модели и тест в конце каждой. Прогресс сохраняется на устройстве — можно вернуться в любой момент.</p>
       </div>
 
@@ -103,6 +127,7 @@
             <span class="dash-kicker">Твой прогресс</span>
             <h3 id="courseStatus">Курс ещё не начат</h3>
             <p id="courseHint">Начни с урока «Живое и неживое» — это займёт около 6 минут.</p>
+            <button type="button" class="btn btn-primary dash-cta" id="continueCourse">Начать урок 1</button>
             <div class="dash-stats">
               <div><b id="statLessons">0 / 15</b><span>уроков</span></div>
               <div><b id="statTests">0 / 5</b><span>тестов</span></div>
@@ -111,7 +136,7 @@
             </div>
           </div>
         </div>
-        <div class="dash-cert" id="dashCert"></div>
+        <div class="dash-next" id="dashNext"></div>
       </div>
 
       <div class="achievements" id="achievements" aria-label="Достижения"></div>
@@ -121,9 +146,9 @@
     <!-- 3D LAB -->
     <section class="section lab-section" id="lab">
       <div class="section-head">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> 3D-лаборатория</div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> 02 · 3D-лаборатория</div>
         <h2>Загляни внутрь <span class="grad-text">жизни</span></h2>
-        <p>Восемь моделей: животная и растительная клетка, хлоропласт, ДНК, бактерия, нейрон, бактериофаг и цветок. Вращай, нажимай на структуры, разбирай клетку по частям.</p>
+        <p>Восемь моделей: животная и растительная клетка, хлоропласт, ДНК, бактерия, нейрон, бактериофаг и цветок. Нажми на любую часть — карточка с описанием появится прямо на модели.</p>
       </div>
 
       <div class="model-tabs" id="modelTabs" role="tablist" aria-label="3D-модели"></div>
@@ -158,11 +183,15 @@
           <div class="canvas-wrap" id="canvasWrap">
             <canvas id="bioCanvas" aria-label="Интерактивная 3D-модель"></canvas>
             <div class="labels-layer" id="labels"></div>
+            <div class="part-sheet" id="partSheet" hidden aria-hidden="true" aria-live="polite">
+              <button type="button" class="ps-close" id="partSheetClose" data-ps-close aria-label="Закрыть карточку">×</button>
+              <div class="part-sheet-body" id="partSheetBody"></div>
+            </div>
             <div class="zoom-controls">
               <button type="button" id="zoomIn" aria-label="Приблизить">+</button>
               <button type="button" id="zoomOut" aria-label="Отдалить">−</button>
             </div>
-            <div class="stage-hint" id="stageHint">Тяни, чтобы вращать · щипок — масштаб</div>
+            <div class="stage-hint" id="stageHint">Тяни — вращать · нажми на часть — откроется карточка</div>
             <div class="gl-error" id="glError" hidden>
               <b>Не удалось запустить 3D</b>
               <span>Похоже, браузер не поддерживает WebGL. Попробуй открыть сайт в Chrome.</span>
@@ -180,7 +209,19 @@
         </div>
 
         <aside class="info-panel" id="infoPanel" aria-live="polite">
-          <div class="info-scroll" id="infoScroll"></div>
+          <div class="info-scroll" id="infoScroll">
+            <div class="panel-empty">
+              <span class="guide-kicker" id="guideBadge">Эукариотическая клетка</span>
+              <h4>Что перед тобой</h4>
+              <p id="guideAbout">Клетка человека и животных — без клеточной стенки и хлоропластов. Внутри работают ядро, митохондрии, ЭПС, Гольджи и лизосомы.</p>
+              <ul class="empty-steps">
+                <li><span>1</span> Покрути модель пальцем</li>
+                <li><span>2</span> Тапни органоид или подпись</li>
+                <li><span>3</span> Собери все структуры — они отмечаются ✓</li>
+              </ul>
+              <div class="guide-tip">Нажми на часть модели — карточка появится прямо на ней. Подписи можно выключить кнопкой сверху.</div>
+            </div>
+          </div>
           <div class="parts-block">
             <div class="parts-head"><span>Структуры модели</span><span class="parts-count" id="partsCount"></span></div>
             <div class="parts-list" id="partsList"></div>
@@ -203,26 +244,27 @@
     <section class="section exam-section" id="exam">
       <div class="exam-wrap">
         <div class="exam-info">
-          <div class="eyebrow"><span class="eyebrow-dot"></span> Финал курса</div>
-          <h2>Сдай экзамен и получи <span class="grad-text">сертификат</span></h2>
-          <p class="exam-lead">20 случайных вопросов по всем пяти ступеням. Порог — 16 правильных ответов. После сдачи ты сможешь вписать имя и скачать сертификат в PNG.</p>
+          <div class="eyebrow"><span class="eyebrow-dot"></span> 03 · Финал курса</div>
+          <h2>Проверь готовность к <span class="grad-text">аттестации</span></h2>
+          <p class="exam-lead">20 случайных вопросов по всем пяти ступеням. Порог — 16 правильных ответов. Это репетиция официального экзамена: она покажет, что ты уже знаешь и что стоит повторить.</p>
           <ul class="exam-reqs" id="examReqs"></ul>
           <div class="exam-actions">
             <button type="button" class="btn btn-primary" id="startExam" disabled>Начать экзамен</button>
-            <button type="button" class="btn btn-ghost" id="viewCert" hidden>Мой сертификат</button>
           </div>
           <p class="exam-note" id="examNote">Экзамен откроется, когда будут сданы все пять тестов ступеней.</p>
-          <p class="exam-disclaimer">Сертификат проекта «БиоЛаб» — не государственный документ об образовании. Это подтверждение пройденного курса.</p>
+          <p class="exam-disclaimer">«БиоЛаб» — учебный тренажёр. Экзамен здесь не заменяет официальную аттестацию и не выдаёт документов: он показывает, насколько ты готов к ней.</p>
         </div>
         <div class="exam-visual" aria-hidden="true">
-          <div class="cert-mock">
-            <div class="cert-mock-top"><span>БИОЛАБ</span><i>курс биологии</i></div>
-            <b>СЕРТИФИКАТ</b>
-            <p>о прохождении курса</p>
-            <div class="cert-mock-line"></div>
-            <span class="cert-mock-name">Имя Фамилия</span>
-            <span class="cert-mock-sub">от клетки до эволюции</span>
-            <div class="cert-mock-foot"><span>20 вопросов</span><span>80%+</span><div class="cert-mock-seal">✓</div></div>
+          <div class="exam-card">
+            <div class="exam-card-top"><span>БиоЛаб</span><i>финальная проверка</i></div>
+            <b>20</b>
+            <p>вопросов по всем пяти ступеням</p>
+            <ul class="exam-card-list">
+              <li><span>✓</span> 16 правильных — порог</li>
+              <li><span>↻</span> попытки не ограничены</li>
+              <li><span>🎓</span> готовность к аттестации</li>
+            </ul>
+            <div class="exam-card-foot">Экзамен-тренажёр · без выдачи документов</div>
           </div>
         </div>
       </div>
@@ -270,7 +312,7 @@
         <a href="#glossary">Словарь</a>
       </div>
     </div>
-    <div class="footer-note">© БиоЛаб · Учебный проект для любопытных. Сертификат не является документом об образовании.</div>
+    <div class="footer-note">© БиоЛаб · Учебный проект для любопытных. Экзамен на сайте — тренировка перед официальной аттестацией.</div>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

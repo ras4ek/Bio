@@ -1,4 +1,4 @@
-/* БиоЛаб — курс: прогресс, уроки, тесты, экзамен, сертификат, словарь */
+/* БиоЛаб — курс: прогресс, уроки, тесты, экзамен, словарь */
 (function () {
   'use strict';
 
@@ -21,7 +21,7 @@
   var TOTAL_TESTS = LEVELS.length;
   var TOTAL_UNITS = TOTAL_LESSONS + TOTAL_TESTS + 1;
 
-  var state = { lessons: {}, tests: {}, exam: null, cert: null };
+  var state = { lessons: {}, tests: {}, exam: null };
   var ui = { openLevel: null, glossaryCat: 'Все', glossaryQ: '' };
 
   /* ---------- утилиты ---------- */
@@ -42,17 +42,11 @@
     }
     return a;
   }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
   function todayISO() {
     var d = new Date();
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
-  }
-  var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  function prettyDate(iso) {
-    var d = new Date();
-    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
-    if (m) d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    if (isNaN(d.getTime())) d = new Date();
-    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   }
 
   function findLevel(id) {
@@ -129,7 +123,6 @@
       if (d.lessons && typeof d.lessons === 'object') state.lessons = d.lessons;
       if (d.tests && typeof d.tests === 'object') state.tests = d.tests;
       if (d.exam && typeof d.exam === 'object') state.exam = d.exam;
-      if (d.cert && typeof d.cert === 'object') state.cert = d.cert;
     } catch (e) {}
   }
   function save() {
@@ -160,15 +153,12 @@
 
     var title = 'Курс ещё не начат';
     var hint = 'Начни с урока «Живое и неживое» — это займёт около 6 минут.';
-    if (state.cert) {
-      title = 'Курс пройден — сертификат получен';
-      hint = 'Сертификат на имя ' + (state.cert.name || 'выпускника') + '. Можно скачать PNG ещё раз или пересдать экзамен.';
-    } else if (state.exam && state.exam.passed) {
-      title = 'Экзамен сдан — остался сертификат';
-      hint = 'Впиши имя и скачай сертификат в разделе «Экзамен».';
+    if (state.exam && state.exam.passed) {
+      title = 'Экзамен сдан — курс пройден';
+      hint = 'Результат: ' + state.exam.score + ' из ' + state.exam.total + '. Это хорошая проверка готовности к официальной аттестации. Можно пересдать или повторить слабые темы.';
     } else if (st.tests === TOTAL_TESTS) {
       title = 'Все тесты сданы — впереди финал';
-      hint = 'Финальный экзамен: 20 вопросов, нужно 16 правильных. Удачи!';
+      hint = 'Финальный экзамен: 20 вопросов, нужно 16 правильных. Это проверка готовности к аттестации.';
     } else if (st.lessons > 0) {
       title = 'В процессе: ступень ' + currentLevel().num;
       hint = nextStepHint();
@@ -176,7 +166,43 @@
     if ($('courseStatus')) $('courseStatus').textContent = title;
     if ($('courseHint')) $('courseHint').textContent = hint;
 
-    renderCertCard();
+    var act = nextCourseAction();
+    var cta = $('continueCourse');
+    if (cta) cta.textContent = act.label;
+    var hl = $('heroStartLabel');
+    if (hl) {
+      var started = st.lessons > 0 || st.tests > 0 || !!state.exam;
+      hl.textContent = started ? 'Продолжить обучение' : 'Начать курс';
+    }
+
+    renderNextCard();
+  }
+
+  function lessonAction(ls) {
+    var num = LESSONS.indexOf(ls) + 1;
+    var started = progressStats().lessons > 0;
+    return {
+      label: (started ? 'Продолжить урок ' : 'Начать урок ') + num,
+      run: function () { openLesson(ls.id); }
+    };
+  }
+
+  function nextCourseAction() {
+    if (state.exam && state.exam.passed) return { label: 'Пересдать экзамен', run: startExam };
+    for (var i = 0; i < LEVELS.length; i++) {
+      var lv = LEVELS[i];
+      if (!levelUnlocked(lv)) break;
+      var t = state.tests[lv.id];
+      if (t && t.passed) continue;
+      for (var j = 0; j < lv.lessons.length; j++) {
+        if (!state.lessons[lv.lessons[j].id]) return lessonAction(lv.lessons[j]);
+      }
+      return {
+        label: 'Сдать тест ступени ' + lv.num,
+        run: (function (level) { return function () { startTest(level); }; })(lv)
+      };
+    }
+    return { label: 'Начать экзамен', run: startExam };
   }
 
   function nextStepHint() {
@@ -192,28 +218,30 @@
     return 'Все ступени пройдены. Открой финальный экзамен.';
   }
 
-  function renderCertCard() {
-    var host = $('dashCert');
+  function renderNextCard() {
+    var host = $('dashNext');
     if (!host) return;
     var exam = state.exam;
-    if (state.cert) {
-      host.className = 'dash-cert is-earned';
-      host.innerHTML = '<span class="cert-mini">Сертификат · ' + esc(state.cert.id || 'БиоЛаб') + '</span>' +
-        '<h4>' + esc(state.cert.name || 'Выпускник «БиоЛаба»') + '</h4>' +
-        '<p>Курс «Биология: от клетки до эволюции» · ' + esc(prettyDate(state.cert.date)) + '</p>' +
-        '<button type="button" class="btn btn-ghost btn-small cert-open" data-cert="open">Открыть сертификат</button>';
-    } else if (exam && exam.passed) {
-      host.className = 'dash-cert is-earned';
-      host.innerHTML = '<span class="cert-mini">Экзамен сдан</span>' +
-        '<h4>Пора оформить сертификат</h4>' +
-        '<p>Результат: ' + exam.score + ' из ' + exam.total + '. Впиши имя и скачай PNG.</p>' +
-        '<button type="button" class="btn btn-primary btn-small cert-open" data-cert="open">Оформить</button>';
+    var st = progressStats();
+    if (exam && exam.passed) {
+      host.className = 'dash-next is-done';
+      host.innerHTML = '<span class="next-mini">Экзамен сдан</span>' +
+        '<h4>Готовность к аттестации</h4>' +
+        '<p>Результат: ' + exam.score + ' из ' + exam.total + '. Это хороший сигнал: база освоена. Повтори темы, где ошибся, и пересдай, если хочешь закрепить.</p>' +
+        '<button type="button" class="btn btn-ghost btn-small next-open" data-goto="exam">Пересдать экзамен</button>';
+    } else if (st.tests === TOTAL_TESTS) {
+      host.className = 'dash-next is-ready';
+      host.innerHTML = '<span class="next-mini">Финал открыт</span>' +
+        '<h4>Остался экзамен</h4>' +
+        '<p>20 вопросов, порог 16. Это репетиция официальной аттестации — без выдачи документов.</p>' +
+        '<button type="button" class="btn btn-primary btn-small next-open" data-goto="exam">Начать экзамен</button>';
     } else {
-      host.className = 'dash-cert';
-      var st = progressStats();
-      host.innerHTML = '<span class="cert-lock" aria-hidden="true">🔒</span>' +
-        '<h4>Сертификат пока закрыт</h4>' +
-        '<p>Сдай пять тестов ступеней и финальный экзамен. Сейчас пройдено ' + st.tests + ' из ' + TOTAL_TESTS + ' тестов.</p>';
+      var act = nextCourseAction();
+      host.className = 'dash-next';
+      host.innerHTML = '<span class="next-lock" aria-hidden="true">🎯</span>' +
+        '<h4>Подготовка к аттестации</h4>' +
+        '<p>Пройди пять ступеней и их тесты. Сейчас сдано ' + st.tests + ' из ' + TOTAL_TESTS + '. Затем откроется финальный экзамен.</p>' +
+        '<button type="button" class="btn btn-ghost btn-small next-open" data-goto="continue">' + esc(act.label) + '</button>';
     }
   }
 
@@ -262,6 +290,7 @@
         '<span class="test-ico">' + (passed ? '✓' : (testOpen ? '▶' : '🔒')) + '</span>' +
         '<span>' + esc(lv.test.title) + '</span>' +
         '<span class="test-badge">' + (passed ? (test.score + ' / ' + test.total) : (testOpen ? lv.test.count + ' вопросов' : 'закрыт')) + '</span></button>';
+      var lockNote = unlocked ? '' : '<div class="level-lock-note">🔒 Ступень откроется после теста ступени ' + (lv.num - 1) + '.</div>';
       return '<article class="level' + (unlocked ? '' : ' is-locked') + (open ? ' is-open' : '') + (isCurrent ? ' is-current' : '') + '" style="--c:' + lv.color + '">' +
         '<button type="button" class="level-head" data-level="' + lv.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
         '<span class="level-num">' + lv.icon + '</span>' +
@@ -269,7 +298,7 @@
         '<span class="level-side"><span class="level-count">' + doneCount + ' / ' + lv.lessons.length + '</span><span class="level-bar"><i style="width:' + pct + '%"></i></span></span>' +
         '<svg class="level-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         '</button>' +
-        '<div class="level-body">' + rows + testRow + '</div></article>';
+        '<div class="level-body">' + lockNote + rows + testRow + '</div></article>';
     }).join('');
     host.innerHTML = html;
   }
@@ -530,10 +559,17 @@
         var actions = [];
         if (passed) {
           actions.push({
-            label: 'Оформить сертификат', primary: true,
+            label: 'Вернуться к курсу', primary: true,
             run: function () {
               closeModal();
-              setTimeout(openCertificate, 150);
+              scrollToLevels();
+            }
+          });
+          actions.push({
+            label: 'Пересдать экзамен',
+            run: function () {
+              closeModal();
+              setTimeout(startExam, 160);
             }
           });
         } else {
@@ -544,23 +580,22 @@
               setTimeout(startExam, 160);
             }
           });
+          actions.push({
+            label: 'К тестам',
+            run: function () {
+              closeModal();
+              scrollToLevels();
+            }
+          });
         }
-        actions.push({
-          label: state.cert ? 'Мой сертификат' : 'К тестам',
-          run: function () {
-            closeModal();
-            if (state.cert) { setTimeout(openCertificate, 120); return; }
-            scrollToLevels();
-          }
-        });
 
         return {
-          title: passed ? 'Экзамен сдан! 🎓' : 'Ещё немного практики',
+          title: passed ? 'Экзамен сдан! 🎉' : 'Ещё немного практики',
           text: passed
-            ? 'Правильных ответов: ' + score + ' из ' + total + '. Порог пройден — теперь можно вписать имя и скачать сертификат.'
+            ? 'Правильных ответов: ' + score + ' из ' + total + '. Порог пройден — это хороший сигнал готовности. Повтори темы, где ошибся, и переходи к официальной аттестации.'
             : 'Правильных ответов: ' + score + ' из ' + total + '. Для сдачи нужно ' + pass +
               '. Повтори слабые ступени и возвращайся: попытки не ограничены.',
-          note: passed ? 'Сертификат проекта «БиоЛаб» — не государственный документ об образовании.' : '',
+          note: passed ? 'Экзамен на сайте — тренировка: документов он не выдаёт.' : '',
           actions: actions
         };
       }
@@ -690,289 +725,6 @@
     paint();
   }
 
-  /* ================= СЕРТИФИКАТ ================= */
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
-
-  function makeCertId() {
-    var d = new Date();
-    var ymd = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
-    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    var code = '';
-    for (var i = 0; i < 4; i++) code += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-    return 'BL-' + ymd + '-' + code;
-  }
-
-  function setFittedFont(ctx, text, maxWidth, startSize, weight, style, family) {
-    var size = startSize;
-    do {
-      ctx.font = (style ? style + ' ' : '') + weight + ' ' + size + 'px ' + family;
-      size -= 2;
-    } while (ctx.measureText(text).width > maxWidth && size > 24);
-  }
-
-  function drawCertificate(canvas, name, id, dateISO) {
-    var ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    var W = canvas.width, H = canvas.height;
-    var serif = 'Georgia, "Times New Roman", serif';
-    var sans = '"Segoe UI", Roboto, Arial, sans-serif';
-
-    ctx.clearRect(0, 0, W, H);
-
-    var bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#fffdf5');
-    bg.addColorStop(0.55, '#f8f2e1');
-    bg.addColorStop(1, '#ece0c6');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    /* декоративные круги */
-    ctx.save();
-    ctx.globalAlpha = 0.05;
-    ctx.strokeStyle = '#8a7a50';
-    ctx.lineWidth = 2;
-    for (var i = 0; i < 8; i++) {
-      ctx.beginPath();
-      ctx.arc(W - 120, H - 120, 50 + i * 30, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(120, 120, 50 + i * 30, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    /* рамки */
-    ctx.strokeStyle = '#b08d3f';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(44, 44, W - 88, H - 88);
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(62, 62, W - 124, H - 124);
-    ctx.strokeStyle = 'rgba(176, 141, 63, .45)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(76, 76, W - 152, H - 152);
-
-    /* угловые ромбы */
-    function diamond(x, y, s) {
-      ctx.beginPath();
-      ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y);
-      ctx.closePath();
-      ctx.fillStyle = '#c9b26a';
-      ctx.fill();
-    }
-    diamond(76, 76, 9); diamond(W - 76, 76, 9); diamond(76, H - 76, 9); diamond(W - 76, H - 76, 9);
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-
-    /* шапка */
-    ctx.fillStyle = '#7c6a3e';
-    ctx.font = '700 27px ' + sans;
-    ctx.fillText('Б И О Л А Б', W / 2, 158);
-
-    ctx.strokeStyle = '#c9b26a';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 130, 180);
-    ctx.lineTo(W / 2 + 130, 180);
-    ctx.stroke();
-
-    ctx.fillStyle = '#143b34';
-    ctx.font = '700 92px ' + serif;
-    ctx.fillText('СЕРТИФИКАТ', W / 2, 292);
-
-    ctx.fillStyle = '#8a7a50';
-    ctx.font = 'italic 400 28px ' + serif;
-    ctx.fillText('о прохождении курса биологии', W / 2, 338);
-
-    /* имя */
-    ctx.fillStyle = '#5d6b5f';
-    ctx.font = '400 26px ' + sans;
-    ctx.fillText('Настоящим подтверждается, что', W / 2, 432);
-
-    var display = name || 'Имя Фамилия';
-    ctx.fillStyle = name ? '#143b34' : 'rgba(20, 59, 52, .28)';
-    setFittedFont(ctx, display, 760, 72, '700', 'italic', serif);
-    ctx.fillText(display, W / 2, 532);
-
-    ctx.strokeStyle = '#c9b26a';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 380, 566);
-    ctx.lineTo(W / 2 + 380, 566);
-    ctx.stroke();
-
-    /* текст сертификата */
-    ctx.fillStyle = '#3f5a52';
-    ctx.font = '400 28px ' + sans;
-    ctx.fillText('успешно завершил(а) полный курс', W / 2, 636);
-
-    ctx.fillStyle = '#143b34';
-    ctx.font = 'italic 700 33px ' + serif;
-    ctx.fillText('«Биология: от клетки до эволюции»', W / 2, 686);
-
-    ctx.fillStyle = '#6f7f6f';
-    ctx.font = '400 23px ' + sans;
-    ctx.fillText('15 уроков · 5 тестов ступеней · финальный экзамен', W / 2, 730);
-
-    var scoreLine = (state.exam && state.exam.total)
-      ? 'Результат экзамена: ' + state.exam.score + ' из ' + state.exam.total
-      : 'Курс пройден полностью';
-    ctx.fillStyle = '#8a7a50';
-    ctx.font = '700 22px ' + sans;
-    ctx.fillText(scoreLine, W / 2, 772);
-
-    /* печать */
-    var sx = W / 2, sy = 892, sr = 76;
-    ctx.save();
-    var seal = ctx.createRadialGradient(sx - sr * 0.3, sy - sr * 0.3, 4, sx, sy, sr);
-    seal.addColorStop(0, '#f7e8b0');
-    seal.addColorStop(0.6, '#e2c56f');
-    seal.addColorStop(1, '#bf9b3f');
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fillStyle = seal;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#a9852f';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr - 10, 0, Math.PI * 2);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(90, 70, 20, .55)';
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#5c4a16';
-    ctx.font = '700 34px ' + serif;
-    ctx.fillText('БЛ', sx, sy - 6);
-    ctx.font = '700 12px ' + sans;
-    ctx.fillText('БИОЛАБ', sx, sy + 30);
-    ctx.restore();
-
-    /* дата и номер */
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#8a7a50';
-    ctx.font = '700 13px ' + sans;
-    ctx.fillText('ДАТА ВЫДАЧИ', 170, 872);
-    ctx.fillStyle = '#143b34';
-    ctx.font = '400 24px ' + serif;
-    ctx.fillText(prettyDate(dateISO), 170, 906);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8a7a50';
-    ctx.font = '700 13px ' + sans;
-    ctx.fillText('ID СЕРТИФИКАТА', W - 170, 872);
-    ctx.fillStyle = '#143b34';
-    ctx.font = '400 24px ' + serif;
-    ctx.fillText(id, W - 170, 906);
-
-    /* подпись и дисклеймер */
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#3f5a52';
-    ctx.font = 'italic 400 25px ' + serif;
-    ctx.fillText('Команда «БиоЛаб»', W / 2, 1012);
-
-    ctx.strokeStyle = 'rgba(176, 141, 63, .4)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 320, 1042);
-    ctx.lineTo(W / 2 + 320, 1042);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(93, 107, 95, .85)';
-    ctx.font = '400 16px ' + sans;
-    ctx.fillText('Сертификат проекта «БиоЛаб» не является государственным документом об образовании.', W / 2, 1072);
-  }
-
-  function exportCanvas(canvas, filename) {
-    function grab(url, revoke) {
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.rel = 'noopener';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () {
-        if (a.parentNode) a.parentNode.removeChild(a);
-        if (revoke && window.URL && URL.revokeObjectURL) URL.revokeObjectURL(url);
-      }, 1600);
-    }
-    try {
-      if (canvas.toBlob) {
-        canvas.toBlob(function (blob) {
-          if (blob && window.URL && URL.createObjectURL) grab(URL.createObjectURL(blob), true);
-          else grab(canvas.toDataURL('image/png'), false);
-        }, 'image/png');
-      } else {
-        grab(canvas.toDataURL('image/png'), false);
-      }
-    } catch (e) {
-      try { grab(canvas.toDataURL('image/png'), false); }
-      catch (e2) { toast('Не удалось сохранить файл. Попробуй другой браузер.'); }
-    }
-  }
-
-  function openCertificate() {
-    if (!state.cert && !(state.exam && state.exam.passed)) {
-      toast('Сертификат станет доступен после сдачи экзамена.');
-      return;
-    }
-    var draftId = state.cert ? state.cert.id : makeCertId();
-    var draftDate = state.cert ? state.cert.date : todayISO();
-
-    var el = document.createElement('div');
-    el.className = 'modal';
-    el.innerHTML = '<div class="modal-backdrop" data-close></div>' +
-      '<div class="modal-card cert-modal-card" role="dialog" aria-modal="true" aria-labelledby="certTitle">' +
-      '<button type="button" class="modal-close" data-close aria-label="Закрыть">×</button>' +
-      '<div class="cert-modal-body">' +
-      '<h3 id="certTitle">Сертификат о прохождении курса</h3>' +
-      '<p>Впиши имя и фамилию — они сразу появятся на сертификате. Кнопка «Скачать PNG» сохранит файл на устройство.</p>' +
-      '<div class="cert-form"><input id="certName" type="text" maxlength="48" autocomplete="name" placeholder="Например, Анна Смирнова" aria-label="Имя для сертификата"></div>' +
-      '<div class="cert-canvas-wrap"><canvas id="certCanvas" width="1600" height="1130" aria-label="Предпросмотр сертификата"></canvas></div>' +
-      '</div>' +
-      '<div class="cert-actions">' +
-      '<button type="button" class="btn btn-primary" id="certDownload">Скачать PNG</button>' +
-      '<button type="button" class="btn btn-ghost" data-close>Закрыть</button>' +
-      '<span class="cert-hint">PNG откроется на любом телефоне</span>' +
-      '</div></div>';
-    openModalEl(el);
-
-    var input = el.querySelector('#certName');
-    var canvas = el.querySelector('#certCanvas');
-    input.value = state.cert && state.cert.name ? state.cert.name : '';
-    drawCertificate(canvas, input.value.trim(), draftId, draftDate);
-
-    input.addEventListener('input', function () {
-      drawCertificate(canvas, input.value.trim(), draftId, draftDate);
-    });
-
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); download(); }
-    });
-
-    function download() {
-      var name = input.value.replace(/\s+/g, ' ').trim();
-      if (name.length < 2) {
-        toast('Впиши имя и фамилию для сертификата.');
-        input.focus();
-        return;
-      }
-      if (name.length > 48) name = name.slice(0, 48);
-      if (!state.cert) state.cert = { name: name, id: draftId, date: draftDate };
-      else state.cert.name = name;
-      save();
-      renderDashboard();
-      renderExam();
-      drawCertificate(canvas, name, draftId, draftDate);
-      exportCanvas(canvas, 'biolab-certificate-' + draftId + '.png');
-      toast('Сертификат сохранён: ' + name);
-    }
-
-    el.querySelector('#certDownload').addEventListener('click', download);
-  }
-
   /* ================= ЭКЗАМЕН: ПАНЕЛЬ ================= */
   function renderExam() {
     var passedCount = 0;
@@ -998,20 +750,15 @@
       start.textContent = state.exam && state.exam.passed ? 'Пересдать экзамен' : 'Начать экзамен';
     }
 
-    var vc = $('viewCert');
-    if (vc) vc.hidden = !(state.cert || (state.exam && state.exam.passed));
-
     var note = $('examNote');
     if (note) {
       if (!all) {
         note.textContent = 'Экзамен откроется, когда будут сданы все пять тестов ступеней. Сейчас сдано ' + passedCount + ' из ' + LEVELS.length + '.';
-      } else if (state.cert) {
-        note.textContent = 'Сертификат оформлен на имя ' + (state.cert.name || 'выпускника') + '. Можно открыть его снова или пересдать экзамен.';
       } else if (state.exam && state.exam.passed) {
-        note.textContent = 'Экзамен сдан: ' + state.exam.score + ' из ' + state.exam.total + '. Оформи сертификат — имя можно изменить.';
+        note.textContent = 'Экзамен уже сдан: ' + state.exam.score + ' из ' + state.exam.total + '. Можно пересдать в любой момент — попытки не ограничены.';
       } else {
         note.textContent = 'Все тесты сданы. Экзамен: ' + ((COURSE.final && COURSE.final.questions) || 20) +
-          ' вопросов, порог — ' + ((COURSE.final && COURSE.final.pass) || 16) + ' правильных ответов.';
+          ' вопросов, порог — ' + ((COURSE.final && COURSE.final.pass) || 16) + ' правильных ответов. Это проверка готовности, а не официальная аттестация.';
       }
     }
   }
@@ -1115,14 +862,17 @@
     }
 
     document.addEventListener('click', function (e) {
-      var certBtn = e.target.closest('[data-cert="open"]');
-      if (certBtn) openCertificate();
+      var nextBtn = e.target.closest('[data-goto]');
+      if (!nextBtn) return;
+      if (nextBtn.getAttribute('data-goto') === 'exam') { startExam(); return; }
+      nextCourseAction().run();
     });
 
     var start = $('startExam');
     if (start) start.addEventListener('click', startExam);
-    var vc = $('viewCert');
-    if (vc) vc.addEventListener('click', openCertificate);
+
+    var cta = $('continueCourse');
+    if (cta) cta.addEventListener('click', function () { nextCourseAction().run(); });
 
     var search = $('glossarySearch');
     if (search) {
