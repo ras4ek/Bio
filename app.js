@@ -75,7 +75,33 @@
   MODELS.forEach(function (m) {
     try { builtById[m.id] = m.build(); }
     catch (err) { console.error('Ошибка сборки модели ' + m.id, err); builtById[m.id] = { parts: [], animate: function () {} }; }
+    if (builtById[m.id] && builtById[m.id].animate && !m.animate) m.animate = builtById[m.id].animate;
   });
+
+  /* ---------- реалистичная анатомия: ленивая загрузка GLB ---------- */
+  (function () {
+    if (!window.BIO_ANATOMY) return;
+    var wrap = $('canvasWrap');
+    var el = null;
+    function setState(st) {
+      if (!el) { el = document.createElement('div'); el.className = 'glb-status'; wrap && wrap.appendChild(el); }
+      var txt = { fetch: 'Загружаю реальную анатомию… (~8 МБ)', decode: 'Распаковываю…', done: '', fail: 'Не удалось загрузить модель — показана упрощённая версия' };
+      el.textContent = txt[st] || '';
+      el.classList.toggle('is-fail', st === 'fail');
+      if (st === 'done') setTimeout(function () { el && el.remove(); el = null; }, 300);
+    }
+    window.BIO_ANATOMY.start(function (built) {
+      builtById.body = built;
+      var bodyDef = null;
+      for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === 'body') bodyDef = MODELS[i];
+      if (bodyDef && built.animate) bodyDef.animate = built.animate;
+      setTotal(MODELS.reduce(function (s, m) { return s + learnableParts(m).length; }, 0));
+      if (state.modelId === 'body' && window.__bioRenderer && window.__bioRenderer.gl) {
+        window.__bioRenderer.setModel(bodyDef, built.parts);
+      }
+      renderChips(); renderModelHeader(); updateProgressUI();
+    }, setState);
+  })();
   function currentModel() {
     for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === state.modelId) return MODELS[i];
     return MODELS[0];
@@ -85,6 +111,7 @@
     return sc ? sc.parts.filter(function (p) { return p.learnable !== false; }) : [];
   }
   var TOTAL = MODELS.reduce(function (s, m) { return s + learnableParts(m).length; }, 0);
+  function setTotal(n) { TOTAL = n; }
 
   function learnedCount() {
     var n = 0;
