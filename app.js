@@ -213,6 +213,8 @@
     catch (err) { console.error('Ошибка сборки модели ' + m.id, err); builtById[m.id] = { parts: [], animate: function () {} }; }
     if (builtById[m.id] && builtById[m.id].animate && !m.animate) m.animate = builtById[m.id].animate;
   });
+  /* волна 2: индекс поиска читает части моделей отсюда */
+  window.__bioModelParts = builtById;
 
   /* ---------- реалистичная анатомия: ленивая загрузка GLB ---------- */
   (function () {
@@ -280,12 +282,24 @@
     if (from === to) { el.textContent = to; return; }
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = to; return; }
     var start = null;
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      el.textContent = to;
+    }
+    /* мобильный fallback: если rAF не тикает (троттлинг вкладки, фоновый
+       запуск, прерванный первый кадр), через 1.2с ставим финальное значение —
+       счётчик не может застрять на нуле */
+    var guard = setTimeout(finish, 1200);
     function step(ts) {
+      if (finished) return;
       if (start === null) start = ts;
       var k = Math.min(1, (ts - start) / 600);
       var eased = 1 - Math.pow(1 - k, 3);
       el.textContent = Math.round(from + (to - from) * eased);
       if (k < 1) requestAnimationFrame(step);
+      else { finished = true; clearTimeout(guard); }
     }
     requestAnimationFrame(step);
   }
@@ -722,6 +736,8 @@
         '<h3>' + esc(f.title) + '</h3><p>' + esc(f.text) + '</p></article>';
     }).join('');
   }
+  /* волна 2: факты доступны поиску по сайту */
+  window.__bioFacts = FACTS;
 
   /* ---------- тест ---------- */
   var QUESTIONS = [

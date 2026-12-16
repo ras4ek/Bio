@@ -119,6 +119,8 @@
   }
 
   function init() { bind(); render(); }
+  /* волна 2: группы и рекорды доступны поиску по сайту */
+  window.__bioAnimals = { groups: GROUPS, records: RECORDS };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

@@ -47,14 +47,17 @@
       <span class="brand-text">Био<span>Лаб</span></span>
     </a>
     <nav class="main-nav" aria-label="Основная навигация">
-      <a href="#course">Курс</a>
+      <a href="#course">Курс<span class="nav-badge" id="navCourseBadge" hidden></span></a>
       <a href="#lab">3D-лаборатория</a>
       <a href="#human">Человек</a>
-      <a href="#animals">Животные</a>
+      <a href="#animals">Животные<span class="nav-new">новое</span></a>
       <a href="#exam">Проверь себя</a>
       <a href="#glossary">Словарь</a>
       <a href="#facts">Факты</a>
     </nav>
+    <button type="button" class="theme-toggle search-toggle" id="searchToggle" data-tip="Поиск по сайту ( / )" aria-label="Поиск по сайту">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
     <a class="progress-pill" id="progressPill" href="#lab" aria-label="Прогресс изучения структур">
       <span class="progress-ring" id="progressRing"><span id="progressCount">0</span></span>
       <span class="progress-label">структуры <b id="progressTotal">0</b></span>
@@ -63,6 +66,9 @@
       <svg class="ico-auto" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 3.5v17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor" opacity=".35"/></svg>
       <svg class="ico-light" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <svg class="ico-dark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="burger" id="burgerBtn" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileMenu">
+      <span></span><span></span><span></span>
     </button>
     <div class="read-progress" aria-hidden="true"><i id="readProgressBar"></i></div>
   </header>
@@ -129,6 +135,7 @@
             <span class="route-copy"><b>Проверь себя</b><span>Тренировочный тест по всему курсу</span></span>
           </a>
         </div>
+        <button type="button" class="continue-card" id="continueCard" hidden></button>
       </div>
     </section>
 
@@ -140,6 +147,8 @@
         <h2>Путь от первой клетки до <span class="grad-text">уверенных знаний</span></h2>
         <p>Пять ступеней подряд: теория, 3D-модели и тест в конце каждой. Прогресс сохраняется на устройстве — можно вернуться в любой момент.</p>
       </div>
+
+      <nav class="steps-strip" id="stepsStrip" aria-label="Ступени курса"></nav>
 
       <div class="course-dash">
         <div class="dash-main">
@@ -173,7 +182,7 @@
         <p>Одиннадцать моделей: тело человека целиком — кости, органы и сосуды, — плюс сердце, глаз, клетки, ДНК и другие. Нажми на любую часть — карточка с описанием появится прямо на модели, а ползунок «Разобрать» разъедет части в стороны.</p>
       </div>
 
-      <div class="model-tabs" id="modelTabs" role="tablist" aria-label="3D-модели"></div>
+      <div class="model-tabs" id="modelTabs" role="tablist" aria-label="3D-мод�модели"></div>
 
       <div class="lab-grid">
         <div class="stage-card" id="stageCard">
@@ -199,8 +208,13 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span>Экран</span>
               </button>
+              <button type="button" class="tool-btn" id="btnShareModel" title="Скопировать ссылку на модель">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.6" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 10.7l7.4-4.4M8.3 13.3l7.4 4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span>Ссылка</span>
+              </button>
             </div>
           </div>
+
 
           <div class="canvas-wrap" id="canvasWrap">
             <canvas id="bioCanvas" aria-label="Интерактивная 3D-модель"></canvas>
@@ -367,11 +381,16 @@
   </main>
 
   <footer class="site-footer">
-    <div class="footer-cols">
+    <div class="footer-cols footer-cols--sitemap">
       <div class="footer-brand">
         <span class="brand-text">Био<span>Лаб</span></span>
         <p>Курс биологии с 3D-моделями: от клетки до эволюции. Работает офлайн, прогресс хранится только на твоём устройстве.</p>
         <p class="footer-attribution">Реалистичная модель тела — <a href="https://github.com/MervinR07/open-anatomy-3d" target="_blank" rel="noopener">Open Anatomy 3D</a> на основе <a href="https://github.com/Z-Anatomy" target="_blank" rel="noopener">Z-Anatomy</a> и BodyParts3D, лицензия <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
+        <p class="footer-project">
+          <a href="https://github.com/ras4ek/Bio" target="_blank" rel="noopener">GitHub репозитория</a>
+          <span class="footer-version"><i></i>v1.0</span>
+          <span>© <span id="footerYear">2026</span> БиоЛаб</span>
+        </p>
       </div>
       <nav class="footer-col" aria-label="Изучение">
         <h4>Изучение</h4>
@@ -379,20 +398,40 @@
         <a href="#lab">3D-лаборатория</a>
         <a href="#human">Человек</a>
         <a href="#animals">Животные</a>
+        <a href="#facts">Факты</a>
+      </nav>
+      <nav class="footer-col" aria-label="Ступени курса">
+        <h4>Ступени курса</h4>
+        <a href="#course" data-level-link="l1">1 · Клетка — основа жизни</a>
+        <a href="#course" data-level-link="l2">2 · Молекулы жизни</a>
+        <a href="#course" data-level-link="l3">3 · Микромир</a>
+        <a href="#course" data-level-link="l4">4 · Организмы</a>
+        <a href="#course" data-level-link="l5">5 · Генетика и эволюция</a>
+        <a href="#exam">Финальная проверка</a>
+      </nav>
+      <nav class="footer-col" aria-label="Модели в 3D">
+        <h4>Модели в 3D</h4>
+        <a href="#lab" data-model="body">Тело человека</a>
+        <a href="#lab" data-model="cell">Животная клетка</a>
+        <a href="#lab" data-model="plant">Растительная клетка</a>
+        <a href="#lab" data-model="dna">ДНК</a>
+        <a href="#lab" data-model="bacteria">Бактерия</a>
+        <a href="#lab" data-model="neuron">Нейрон</a>
+        <a href="#lab" data-model="virus">Бактериофаг</a>
+        <a href="#lab" data-model="chloroplast">Хлоропласт</a>
+        <a href="#lab" data-model="flower">Цветок</a>
       </nav>
       <nav class="footer-col" aria-label="Проверка">
         <h4>Проверка</h4>
         <a href="#quiz">Быстрая проверка</a>
+        <a href="#course" data-level-link="l1">Тест ступени 1</a>
+        <a href="#course" data-level-link="l2">Тест ступени 2</a>
+        <a href="#course" data-level-link="l3">Тест ступени 3</a>
+        <a href="#course" data-level-link="l4">Тест ступени 4</a>
+        <a href="#course" data-level-link="l5">Тест ступени 5</a>
         <a href="#exam">Проверь себя</a>
         <a href="#glossary">Словарь</a>
-        <a href="#facts">Факты</a>
       </nav>
-      <div class="footer-col footer-meta">
-        <h4>Проект</h4>
-        <a href="https://github.com/ras4ek/Bio" target="_blank" rel="noopener">GitHub репозитория</a>
-        <span class="footer-version"><i></i>v1.0</span>
-        <span>© <span id="footerYear">2026</span> БиоЛаб</span>
-      </div>
     </div>
     <div class="footer-note">Учебный проект для любопытных. Финальный тест — просто тренировка, без оценок.</div>
   </footer>
@@ -406,6 +445,41 @@
   </button>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Поиск по сайту (пп. 25–26, 34) -->
+  <div class="search-overlay" id="searchOverlay" hidden role="dialog" aria-modal="true" aria-label="Поиск по сайту">
+    <div class="search-backdrop" data-search-close></div>
+    <div class="search-panel">
+      <div class="search-row">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="search" id="siteSearch" placeholder="Модель, структура, урок, термин, факт…" autocomplete="off" aria-label="Поиск по сайту">
+        <button type="button" class="search-esc" data-search-close aria-label="Закрыть поиск">Esc</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+      <div class="search-hint"><span>«/» — открыть поиск</span><span>1–9 — перейти к разделу</span><span>Esc — закрыть</span></div>
+    </div>
+  </div>
+
+  <!-- Мобильное меню (пп. 27–28, 33) -->
+  <div class="mobile-menu" id="mobileMenu" hidden>
+    <div class="mm-backdrop" data-mm-close></div>
+    <nav class="mm-panel" aria-label="Меню разделов">
+      <div class="mm-head">
+        <span class="brand-text">Био<span>Лаб</span></span>
+        <button type="button" class="mm-close" data-mm-close aria-label="Закрыть меню">×</button>
+      </div>
+      <a class="mm-link" href="#course">Курс<span class="nav-badge" id="mmCourseBadge" hidden></span></a>
+      <a class="mm-link" href="#lab">3D-лаборатория</a>
+      <a class="mm-link" href="#human">Человек</a>
+      <a class="mm-link" href="#animals">Животные<span class="nav-new">новое</span></a>
+      <a class="mm-link" href="#quiz">Быстрая проверка</a>
+      <a class="mm-link" href="#exam">Проверь себя</a>
+      <a class="mm-link" href="#glossary">Словарь</a>
+      <a class="mm-link" href="#facts">Факты</a>
+      <div class="mm-section-label">Недавние</div>
+      <div class="mm-recent" id="mmRecent"></div>
+    </nav>
+  </div>
 
   <div class="welcome" id="welcome" hidden role="dialog" aria-modal="true" aria-label="Приветствие">
     <div class="welcome-backdrop" data-welcome-close></div>
@@ -445,5 +519,6 @@
   <script src="learn.js"></script>
   <script src="human.js"></script>
   <script src="animals.js"></script>
+  <script src="nav.js"></script>
 </body>
 </html>

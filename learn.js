@@ -128,6 +128,8 @@
   }
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {}
+    /* волна 2: навигация обновляет «X/15 уроков» по этому событию */
+    try { document.dispatchEvent(new CustomEvent('biolab:course-progress')); } catch (e) {}
   }
 
   /* ---------- тост ---------- */
@@ -176,7 +178,63 @@
       hl.textContent = started ? 'Продолжить обучение' : 'Начать курс';
     }
 
+    renderNavBadges(st);
+    renderContinueCard();
+    renderStepsStrip();
     renderNextCard();
+  }
+
+  /* ---------- волна 2 ---------- */
+  /* п.28: «X/15 уроков» рядом с «Курс» в шапке и в мобильном меню */
+  function renderNavBadges(st) {
+    var text = st.lessons + ' / ' + TOTAL_LESSONS;
+    ['navCourseBadge', 'mmCourseBadge'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.textContent = text;
+      el.hidden = false;
+    });
+  }
+
+  /* п.29: «Продолжить: <урок>» на главной — если курс начат */
+  function currentTargetLesson() {
+    for (var i = 0; i < LEVELS.length; i++) {
+      var lv = LEVELS[i];
+      if (!levelUnlocked(lv)) break;
+      for (var j = 0; j < lv.lessons.length; j++) {
+        if (!state.lessons[lv.lessons[j].id]) return { ls: lv.lessons[j], lv: lv };
+      }
+    }
+    return null;
+  }
+  function renderContinueCard() {
+    var host = $('continueCard');
+    if (!host) return;
+    var st = progressStats();
+    var started = st.lessons > 0 || st.tests > 0 || !!state.exam;
+    var target = started ? currentTargetLesson() : null;
+    if (!target) { host.hidden = true; host.removeAttribute('data-lesson'); return; }
+    host.hidden = false;
+    host.setAttribute('data-lesson', target.ls.id);
+    host.innerHTML = '<span class="cont-ico">' + ICONS.book + '</span>' +
+      '<span class="cont-copy"><b>Продолжить: ' + esc(target.ls.title) + '</b>' +
+      '<span>Ступень ' + target.lv.num + ' · урок ' + (LESSONS.indexOf(target.ls) + 1) + ' из ' + TOTAL_LESSONS + ' · ' + target.ls.minutes + ' мин</span></span>' +
+      '<span class="cont-arrow" aria-hidden="true">→</span>';
+  }
+
+  /* п.37: лента ступеней 1–5 в блоке курса */
+  function renderStepsStrip() {
+    var host = $('stepsStrip');
+    if (!host) return;
+    var cur = currentLevel().id;
+    host.innerHTML = LEVELS.map(function (lv) {
+      var t = state.tests[lv.id];
+      var done = !!(t && t.passed);
+      return '<button type="button" class="step-chip' + (lv.id === cur ? ' is-current' : '') + (done ? ' is-done' : '') +
+        '" data-step="' + lv.id + '" style="--c:' + lv.color + '">' +
+        '<span class="step-num">' + (done ? '✓' : lv.num) + '</span>' +
+        '<span class="step-name">' + esc(lv.title) + '</span></button>';
+    }).join('');
   }
 
   function lessonAction(ls) {
@@ -349,6 +407,7 @@
       (ls.model ? '<button type="button" class="lesson-model-btn" data-model="' + ls.model.id + '" data-part="' + (ls.model.part || '') + '">' +
         '<span class="lmb-ico">' + ICONS.cube + '</span><span>' + esc(ls.model.label) + '</span><span class="lmb-arrow">→</span></button>' : '');
 
+    var prev = LESSONS[LESSONS.indexOf(ls) - 1] || null;
     var nextLabel = !done ? 'Изучено — дальше' : (next ? 'Следующий урок' : (state.tests[lv.id] && state.tests[lv.id].passed ? 'К ступеням' : 'К тесту ступени'));
 
     var el = document.createElement('div');
@@ -362,16 +421,27 @@
       '<div class="lesson-meta">Урок ' + idxGlobal + ' из ' + TOTAL_LESSONS + ' · примерно ' + ls.minutes + ' минут</div></div>' +
       '<div class="lesson-body">' + body + '</div>' +
       '<div class="lesson-foot">' +
+      '<div class="lesson-pn">' +
+      '<button type="button" class="lesson-pn-btn" id="lessonPrev"' + (prev ? '' : ' disabled') + '>← Предыдущий</button>' +
+      '<button type="button" class="lesson-pn-btn" id="lessonNextGo"' + (next ? '' : ' disabled') + '>Следующий →</button>' +
+      '</div>' +
       '<button type="button" class="btn btn-primary" id="lessonNext">' + nextLabel + '</button>' +
       '<button type="button" class="btn btn-ghost" data-close>Закрыть</button>' +
       '<span class="lesson-foot-note">Прогресс сохраняется автоматически</span></div></div>';
     openModalEl(el);
+    buildLessonToc(el, ls.id);
 
     el.addEventListener('click', function (e) {
       var term = e.target.closest('.term-chip');
       if (term) { focusGlossary(term.getAttribute('data-term')); return; }
       var mb = e.target.closest('.lesson-model-btn');
       if (mb) { closeModal(); setTimeout(function () { openModel(mb.getAttribute('data-model'), mb.getAttribute('data-part')); }, 60); return; }
+      if (e.target.closest('#lessonPrev') && prev) { openLesson(prev.id); return; }
+      if (e.target.closest('#lessonNextGo') && next) {
+        if (!lessonUnlocked(next)) { toast('Сначала пройди текущий урок.'); return; }
+        openLesson(next.id);
+        return;
+      }
       if (e.target.closest('#lessonNext')) {
         var wasDone = !!state.lessons[ls.id];
         if (!wasDone) markLesson(ls);
@@ -385,6 +455,65 @@
         }
       }
     });
+  }
+
+  /* п.36: оглавление урока — секции: h4-блоки, «Термины урока», «3D-модель» */
+  function buildLessonToc(el, lessonId) {
+    var bodyEl = el.querySelector('.lesson-body');
+    if (!bodyEl) return;
+    var targets = [];
+    var heads = bodyEl.querySelectorAll('h4');
+    for (var i = 0; i < heads.length; i++) {
+      var hid = lessonId + '-s' + i;
+      heads[i].id = hid;
+      targets.push({ id: hid, label: heads[i].textContent, el: heads[i] });
+    }
+    var terms = bodyEl.querySelector('.lesson-terms');
+    if (terms) {
+      var tid = lessonId + '-terms';
+      terms.id = tid;
+      targets.push({ id: tid, label: 'Термины урока', el: terms });
+    }
+    var modelBtn = bodyEl.querySelector('.lesson-model-btn');
+    if (modelBtn) {
+      var mid = lessonId + '-model';
+      modelBtn.id = mid;
+      targets.push({ id: mid, label: '3D-модель', el: modelBtn });
+    }
+    if (targets.length < 3) return; /* короткий урок — оглавление не нужно */
+
+    var toc = document.createElement('nav');
+    toc.className = 'lesson-toc';
+    toc.setAttribute('aria-label', 'Оглавление урока');
+    toc.innerHTML = '<span class="toc-label">В уроке</span>' + targets.map(function (t) {
+      return '<button type="button" class="toc-link" data-toc="' + t.id + '">' + esc(t.label) + '</button>';
+    }).join('');
+    bodyEl.insertBefore(toc, bodyEl.firstChild);
+
+    var links = toc.querySelectorAll('.toc-link');
+    function activate(idx) {
+      for (var k = 0; k < links.length; k++) links[k].classList.toggle('is-active', k === idx);
+    }
+    activate(0);
+    toc.addEventListener('click', function (e) {
+      var link = e.target.closest('.toc-link');
+      if (!link) return;
+      var target = document.getElementById(link.getAttribute('data-toc'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    if ('IntersectionObserver' in window) {
+      var active = 0;
+      var io = new IntersectionObserver(function (entries) {
+        for (var k = 0; k < entries.length; k++) {
+          if (!entries[k].isIntersecting) continue;
+          for (var m = 0; m < targets.length; m++) {
+            if (targets[m].el === entries[k].target) { active = m; break; }
+          }
+        }
+        activate(active);
+      }, { root: bodyEl, rootMargin: '0px 0px -70% 0px' });
+      targets.forEach(function (t) { io.observe(t.el); });
+    }
   }
 
   function markLesson(ls) {
@@ -406,6 +535,24 @@
     var host = $('levels');
     if (host) host.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  /* п.35/37: открыть ступень по id (футер, лента ступеней, поиск) */
+  function openLevel(id) {
+    var lv = findLevel(id);
+    if (!lv) { toast('Ступень не найдена.'); return; }
+    if (!levelUnlocked(lv)) { toast('Ступень пока закрыта — пройди предыдущий тест.'); return; }
+    ui.openLevel = lv.id;
+    renderLevels();
+    setTimeout(function () {
+      var head = document.querySelector('.level-head[data-level="' + lv.id + '"]');
+      if (head) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  }
+
+  /* API для nav.js: поиск открывает уроки, ступени и термины */
+  window.__bioOpenLesson = openLesson;
+  window.__bioOpenLevel = openLevel;
+  window.__bioFocusGlossary = focusGlossary;
 
   function openModel(modelId, partId) {
     var tab = document.querySelector('.model-tab[data-model="' + modelId + '"]');
@@ -874,6 +1021,18 @@
 
     var cta = $('continueCourse');
     if (cta) cta.addEventListener('click', function () { nextCourseAction().run(); });
+
+    /* волна 2: карточка «Продолжить» и лента ступеней */
+    var cont = $('continueCard');
+    if (cont) cont.addEventListener('click', function () {
+      var id = cont.getAttribute('data-lesson');
+      if (id) openLesson(id);
+    });
+    var strip = $('stepsStrip');
+    if (strip) strip.addEventListener('click', function (e) {
+      var chip = e.target.closest('.step-chip');
+      if (chip) openLevel(chip.getAttribute('data-step'));
+    });
 
     var search = $('glossarySearch');
     if (search) {
