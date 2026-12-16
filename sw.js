@@ -2,7 +2,7 @@
    Стратегия: кэш-приоритет для оболочки сайта (первыми — при установке),
    кэш-с-обновлением для остальных запросов; GLB-модель кэшируется
    после первой загрузки, чтобы анатомия работала и без сети. */
-var CACHE = 'biolab-v7';
+var CACHE = 'biolab-v8';
 var CORE = [
   './',
   'index.html',
@@ -58,6 +58,23 @@ self.addEventListener('fetch', function (e) {
   }
 
   // Ресурсы: stale-while-revalidate — мгновенно из кэша, фоном обновляем.
+  // Тяжёлые ассеты (GLB-модель) — строго «сначала кэш»: отдаём из кэша
+  // сразу и НЕ перезагружаем в фоне, иначе 8 МБ качаются при каждом открытии.
+  if (/\.glb($|\?)/.test(url.pathname)) {
+    e.respondWith(
+      caches.match(req).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) {
+          if (res.ok) {
+            var copy = res.clone();
+            caches.open(CACHE).then(function (c) { c.put(req, copy); });
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
   e.respondWith(
     caches.match(req).then(function (hit) {
       var network = fetch(req, { cache: 'no-cache' }).then(function (res) {
