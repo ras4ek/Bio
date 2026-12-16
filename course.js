@@ -10,7 +10,7 @@ window.BIO_COURSE = {
     {
       id: 'l1', num: 1, rank: 'Новичок', title: 'Клетка — основа жизни',
       subtitle: 'Из чего состоит всё живое и как работает клетка',
-      color: '#4cc9f0', icon: 'flask',
+      color: '#5b8def', icon: 'flask',
       lessons: [
         {
           id: 'l1-1', title: 'Живое и неживое. Клеточная теория', minutes: 6,

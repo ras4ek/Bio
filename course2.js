@@ -4,7 +4,7 @@
     {
       id: 'l3', num: 3, rank: 'Продвинутый', title: 'Микромир',
       subtitle: 'Бактерии, вирусы и то, как организм защищается',
-      color: '#a3e635', icon: 'microbe',
+      color: '#8b7cf6', icon: 'microbe',
       lessons: [
         {
           id: 'l3-1', title: 'Бактерии — древнейшие жители Земли', minutes: 8,

@@ -9,11 +9,11 @@
 
   /* ---------- градиентные SVG-иконки (вместо декоративных эмодзи) ---------- */
   var SVG_DEFS = '<defs>' +
-    '<linearGradient id="ig-bio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#72e6a6"/><stop offset="1" stop-color="#38cfe0"/></linearGradient>' +
+    '<linearGradient id="ig-bio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient>' +
     '<linearGradient id="ig-warm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb26b"/><stop offset="1" stop-color="#f472b6"/></linearGradient>' +
     '<linearGradient id="ig-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>' +
     '<linearGradient id="ig-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb7185"/></linearGradient>' +
-    '<linearGradient id="ig-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a3e635"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient>' +
+    '<linearGradient id="ig-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7cf6"/><stop offset="1" stop-color="#5b8def"/></linearGradient>' +
     '</defs>';
   function ico(paths, grad, opts) {
     opts = opts || {};
@@ -54,7 +54,7 @@
   }
 
   /* ---------- состояние и прогресс ---------- */
-  var state = { modelId: MODELS.length ? MODELS[0].id : null, selectedId: null, selectedIdx: -1, studied: {}, quizBest: 0, labels: false, autoRotate: true };
+  var state = { modelId: MODELS.length ? MODELS[0].id : null, selectedId: null, selectedIdx: -1, studied: {}, quizBest: 0, labels: false, autoRotate: true, isolateId: null, preset: 'all' };
   function loadProgress() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
@@ -99,7 +99,7 @@
       if (state.modelId === 'body' && window.__bioRenderer && window.__bioRenderer.gl) {
         window.__bioRenderer.setModel(bodyDef, built.parts);
       }
-      renderChips(); renderModelHeader(); updateProgressUI();
+      renderChips(); renderModelHeader(); updateProgressUI(); renderFilterChips();
     }, setState);
   })();
   function currentModel() {
@@ -316,10 +316,22 @@
       '<p class="info-desc">' + esc(part.desc) + '</p>' +
       '<div class="info-block"><div class="info-label">Какую работу выполняет</div><div class="info-text">' + esc(part.func) + '</div></div>' +
       '<div class="fact-box"><span class="fact-ico">' + ICONS.bulb + '</span><div><b>Это интересно</b>' + esc(part.fact) + '</div></div>' +
+      '<div class="ps-actions">' +
+        '<button type="button" class="ps-nav ps-isolate" data-ps-isolate>Показать отдельно</button>' +
+        '<button type="button" class="ps-nav ps-showall" data-ps-showall hidden>Показать всё</button>' +
+      '</div>' +
       '<div class="ps-foot">' +
         '<button type="button" class="ps-nav ps-prev" data-ps-prev aria-label="Предыдущая структура">←</button>' +
         '<button type="button" class="ps-nav ps-next" data-ps-next>Следующая структура →</button>' +
       '</div>';
+    var r = window.__bioRenderer;
+    var isoBtn = body.querySelector('[data-ps-isolate]');
+    var allBtn = body.querySelector('[data-ps-showall]');
+    if (isoBtn && allBtn) {
+      var iso = state.isolateId === part.id;
+      isoBtn.hidden = iso || !(r && r.gl);
+      allBtn.hidden = !iso;
+    }
     body.scrollTop = 0;
     sheetShow();
   }
@@ -332,6 +344,65 @@
     if (idx < 0) idx = 0;
     else idx = (idx + dir + parts.length) % parts.length;
     selectPartById(parts[idx].id);
+  }
+
+  /* ---------- изоляция части: «показать отдельно» ---------- */
+  function isolatePartById(id, skipInfo) {
+    var r = window.__bioRenderer;
+    if (!r || !r.gl || !id) return;
+    r.showOnlyPartIds([id]);
+    for (var i = 0; i < r.parts.length; i++) {
+      if (r.parts[i].def.id === id) { r.fitToPart(i); break; }
+    }
+    state.isolateId = id;
+    state.preset = null;
+    renderFilterChips();
+    if (!skipInfo) {
+      var m = currentModel(), parts = learnableParts(m);
+      for (var j = 0; j < parts.length; j++) if (parts[j].id === id) { renderInfo(parts[j]); return; }
+    }
+  }
+  function exitIsolation(restoreCamera) {
+    var r = window.__bioRenderer;
+    state.isolateId = null;
+    state.preset = 'all';
+    if (r && r.gl) {
+      r.showAllParts();
+      if (restoreCamera) r.resetView();
+    }
+    renderFilterChips();
+  }
+
+  /* ---------- пресеты-фильтры над канвасом (только для тела человека) ---------- */
+  /* группы собраны по реальным id частей из anatomy.js (SPEC), ничего выдуманного */
+  var ANATOMY_FILTERS = [
+    { id: 'all', name: 'Всё', ids: null },
+    { id: 'skin', name: 'Кожа', ids: ['skin'] },
+    { id: 'organs', name: 'Органы', ids: [
+      'brain', 'cerebellum', 'brainstem', 'spinalcord', 'nerves', 'pituitary', 'eyes',
+      'lungs', 'trachea', 'larynx', 'pharynx', 'heart',
+      'esophagus', 'stomach', 'liver', 'gallbladder', 'pancreas', 'intestines', 'colon',
+      'kidneys', 'adrenals', 'ureters', 'bladder', 'spleen', 'thymus', 'tongue', 'salivary',
+      'diaphragm', 'pelvicfloor', 'reproductive'
+    ] },
+    { id: 'skeleton', name: 'Скелет', ids: [
+      'skull', 'mandible', 'spine', 'sternum', 'ribs', 'clavicles', 'scapulae', 'pelvis',
+      'humerus', 'forearm', 'hands', 'femur', 'patella', 'lowerleg', 'feet'
+    ] },
+    { id: 'vessels', name: 'Сосуды', ids: ['pulmonary', 'aorta', 'carotids', 'venacava', 'arteries', 'veins'] },
+    { id: 'muscles', name: 'Мышцы', ids: ['m_torso', 'm_arm', 'm_leg', 'm_neck'] }
+  ];
+  function renderFilterChips() {
+    var host = $('filterChips');
+    if (!host) return;
+    /* пресеты имеют смысл только у полной модели тела из GLB */
+    var isBody = state.modelId === 'body';
+    host.hidden = !isBody;
+    if (!isBody) { host.innerHTML = ''; return; }
+    host.innerHTML = ANATOMY_FILTERS.map(function (f) {
+      var active = f.id === 'all' ? (state.preset === 'all' && state.isolateId === null) : (state.isolateId === null && state.preset === f.id);
+      return '<button type="button" class="filter-chip' + (active ? ' is-on' : '') + '" data-filter="' + f.id + '">' + esc(f.name) + '</button>';
+    }).join('');
   }
 
   /* ---------- выбор структуры ---------- */
@@ -350,6 +421,8 @@
         else if (done % 10 === 0) showToast('✓ Изучено ' + done + ' из ' + TOTAL + ' структур');
       }
       renderInfo(part);
+      /* листаем структуры в режиме изоляции — изолируем новую часть */
+      if (state.isolateId !== null && state.isolateId !== part.id) isolatePartById(part.id, true);
     } else {
       state.selectedId = null;
       renderInfo(null);
@@ -396,6 +469,8 @@
     for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) m = MODELS[i];
     if (!m) return;
     state.modelId = id; state.selectedId = null; state.selectedIdx = -1;
+    state.isolateId = null; state.preset = 'all';
+    renderFilterChips();
     var renderer = window.__bioRenderer;
     var wrap = $('canvasWrap');
     if (renderer && renderer.gl) {
@@ -419,13 +494,13 @@
 
   /* ---------- факты ---------- */
   var FACTS = [
-    { icon: 'dna', color: '#72e6a6', title: 'Два метра в каждой клетке', text: 'Если растянуть всю ДНК одной клетки человека, получится около 2 метров. А суммарно ДНК всех клеток тела протянулась бы примерно в 500 раз дальше расстояния от Земли до Солнца.' },
+    { icon: 'dna', color: '#4a72d9', title: 'Два метра в каждой клетке', text: 'Если растянуть всю ДНК одной клетки человека, получится около 2 метров. А суммарно ДНК всех клеток тела протянулась бы примерно в 500 раз дальше расстояния от Земли до Солнца.' },
     { icon: 'bolt', color: '#ff9f5a', title: 'Митохондрии — бывшие бактерии', text: 'По симбиотической теории, митохондрии произошли от древних бактерий, которые поселились внутри предка наших клеток. Поэтому у них есть собственная ДНК и свои рибосомы.' },
-    { icon: 'speed', color: '#38cfe0', title: 'Импульс быстрее автомобиля', text: 'В миелиновых волокнах нервный импульс летит со скоростью до 120 м/с — это больше 400 км/ч. Сигнал от мозга до пальцев ног доходит примерно за 0,02 секунды.' },
-    { icon: 'microbe', color: '#a3e635', title: 'Бактерий в нас — как наших клеток', text: 'В теле взрослого человека около 30–40 триллионов бактериальных клеток — примерно столько же, сколько собственных. Большинство из них живёт в кишечнике и помогает переваривать пищу.' },
+    { icon: 'speed', color: '#5b8def', title: 'Импульс быстрее автомобиля', text: 'В миелиновых волокнах нервный импульс летит со скоростью до 120 м/с — это больше 400 км/ч. Сигнал от мозга до пальцев ног доходит примерно за 0,02 секунды.' },
+    { icon: 'microbe', color: '#8b7cf6', title: 'Бактерий в нас — как наших клеток', text: 'В теле взрослого человека около 30–40 триллионов бактериальных клеток — примерно столько же, сколько собственных. Большинство из них живёт в кишечнике и помогает переваривать пищу.' },
     { icon: 'flask', color: '#c084fc', title: 'Вирус без собственного хозяйства', text: 'У бактериофага нет рибосом и обмена веществ: вне клетки он не размножается. Всё необходимое для производства копий он берёт у бактерии-хозяина.' },
     { icon: 'brain', color: '#fbbf24', title: 'Аксон длиной больше метра', text: 'Некоторые аксоны тянутся от спинного мозга до мышц стопы. Это самые длинные клетки человека — их длина может превышать метр.' },
-    { icon: 'leaf', color: '#4ade80', title: 'Хлоропласты когда-то были бактериями', text: 'Как и митохондрии, хлоропласты произошли от древних бактерий, поселившихся внутри клетки-хозяина. У них есть своя кольцевая ДНК и рибосомы, а передаются они потомству только по материнской линии.' },
+    { icon: 'leaf', color: '#15803d', title: 'Хлоропласты когда-то были бактериями', text: 'Как и митохондрии, хлоропласты произошли от древних бактерий, поселившихся внутри клетки-хозяина. У них есть своя кольцевая ДНК и рибосомы, а передаются они потомству только по материнской линии.' },
     { icon: 'flower', color: '#f472b6', title: 'Цветок — это изменённый побег', text: 'Чашелистики, лепестки, тычинки и пестик — видоизменённые листья. После двойного оплодотворения завязь становится плодом, а семязачатки — семенами. Поэтому яблоко и помидор — разросшиеся части цветка.' },
     { icon: 'sprout', color: '#fb7185', title: 'Самый большой цветок пахнет падалью', text: 'Раффлезия Арнольда раскрывается почти на метр в диаметре и весит до 10 килограммов. Собственных листьев и стебля у неё нет: она паразитирует на лиане, а мух приманивает запахом гниющего мяса.' }
   ];
@@ -609,63 +684,28 @@
       startEngine();
     }
 
-    /* ---------- режимы подписей: off / peek (наведение или после вращения) / full ---------- */
-    var labelsMode = 'off'; /* off | peek | full */
-    var labelsFadeTimer = null;
-    var labelsLayer = $('labels');
-
+    /* ---------- режим подписей: единственный источник истины — тумблер «Подписи» ----------
+       Никакого автопоказа: если пользователь выключил подписи — они не
+       появляются ни при вращении, ни при наведении; включил — видны постоянно. */
     function applyLabelsMode() {
       if (!renderer || !renderer.gl) return;
-      var visible = labelsMode !== 'off';
-      renderer.setLabelsVisible(visible);
-      if (labelsLayer) labelsLayer.classList.toggle('is-visible', visible);
+      renderer.setLabelsVisible(state.labels);
+      var layer = $('labels');
+      if (layer) layer.classList.toggle('is-visible', state.labels);
     }
-    /* peek: показать и погасить через 2с */
-    function setLabelsMode(mode) {
-      if (labelsMode === 'full' && mode === 'peek') return; /* полный режим не гаснет */
-      labelsMode = mode;
-      applyLabelsMode();
-      clearTimeout(labelsFadeTimer);
-      if (mode === 'peek') {
-        labelsFadeTimer = setTimeout(function () {
-          if (labelsMode === 'peek') { labelsMode = 'off'; applyLabelsMode(); }
-        }, 2000);
-      }
-    }
-    window.__bioLabelsPeek = function () {
-      if (state.labels) return; /* полный режим включён — не мигаем */
-      setLabelsMode('peek');
-    };
+    window.__bioLabelsPeek = null; /* старый auto-show при вращении/наведении удалён */
 
-    /* наведение на канвас — показать подписи на 2с */
     /* API для других разделов: открыть модель в лаборатории по id */
     window.__bioSetModel = setModel;
 
-    var canvasWrap = $('canvasWrap');
-    if (canvasWrap && window.matchMedia && !window.matchMedia('(pointer: coarse)').matches) {
-      canvasWrap.addEventListener('pointerenter', function () { window.__bioLabelsPeek(); });
-    }
-    /* вращение модели (перетаскивание) — после остановки показать подписи на 2с */
-    var rotateTimer = null;
-    function onRotateActivity() {
-      clearTimeout(rotateTimer);
-      window.__bioLabelsPeek();
-      rotateTimer = setTimeout(function () { rotateTimer = null; }, 400);
-    }
-    if (canvasWrap) {
-      canvasWrap.addEventListener('pointerdown', onRotateActivity);
-      canvasWrap.addEventListener('pointermove', function (e) {
-        /* во время зажатой кнопки — активное вращение */
-        if (e.buttons & 1) onRotateActivity();
-      });
-    }
-
-    /* кнопка «Подписи» — полный режим */
-    $('btnLabels').addEventListener('click', function () {
+    /* кнопка «Подписи» — постоянный режим; её состояние — единственный флаг */
+    var btnLabels = $('btnLabels');
+    btnLabels.classList.toggle('is-on', state.labels);
+    btnLabels.setAttribute('aria-pressed', state.labels ? 'true' : 'false');
+    btnLabels.addEventListener('click', function () {
       state.labels = !state.labels;
       this.classList.toggle('is-on', state.labels);
       this.setAttribute('aria-pressed', state.labels ? 'true' : 'false');
-      labelsMode = state.labels ? 'full' : 'off';
       applyLabelsMode();
     });
     $('btnRotate').addEventListener('click', function () {
@@ -741,12 +781,47 @@
         if (e.target.closest('[data-ps-close]')) {
           var r = window.__bioRenderer;
           state.selectedIdx = -1;
+          if (state.isolateId !== null) exitIsolation(true); /* при выходе из изоляции возвращаем камеру */
           if (r && r.gl) r.select(-1, true);
           else onSelect(null);
           return;
         }
+        if (e.target.closest('[data-ps-isolate]')) {
+          if (state.selectedId) isolatePartById(state.selectedId);
+          return;
+        }
+        if (e.target.closest('[data-ps-showall]')) {
+          exitIsolation(true);
+          if (state.selectedId) {
+            var m = currentModel(), parts = learnableParts(m);
+            for (var i = 0; i < parts.length; i++) if (parts[i].id === state.selectedId) { renderInfo(parts[i]); break; }
+          }
+          return;
+        }
         if (e.target.closest('[data-ps-next]')) { partStep(1); return; }
         if (e.target.closest('[data-ps-prev]')) { partStep(-1); return; }
+      });
+    }
+
+    /* пресеты-фильтры над канвасом */
+    var chipsEl = $('filterChips');
+    if (chipsEl) {
+      chipsEl.addEventListener('click', function (e) {
+        var b = e.target.closest('.filter-chip');
+        if (!b) return;
+        var fid = b.getAttribute('data-filter');
+        var r = window.__bioRenderer;
+        if (!r || !r.gl) return;
+        state.isolateId = null;
+        state.preset = fid;
+        for (var i = 0; i < ANATOMY_FILTERS.length; i++) {
+          if (ANATOMY_FILTERS[i].id === fid) {
+            if (ANATOMY_FILTERS[i].ids) r.showOnlyPartIds(ANATOMY_FILTERS[i].ids);
+            else r.showAllParts();
+            break;
+          }
+        }
+        renderFilterChips();
       });
     }
 
@@ -761,6 +836,7 @@
     renderModelHeader();
     syncTabs();
     renderChips();
+    renderFilterChips();
     renderInfo(null);
     updateProgressUI();
 

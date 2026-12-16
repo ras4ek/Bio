@@ -35,6 +35,29 @@
     }
     return o;
   }
+  function m4Invert(m) {
+    var a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3],
+        a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7],
+        a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11],
+        a30 = m[12], a31 = m[13], a32 = m[14], a33 = m[15];
+    var b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10,
+        b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12,
+        b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30,
+        b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+    var det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!det) return null;
+    det = 1 / det;
+    return new Float32Array([
+      (a11 * b11 - a12 * b10 + a13 * b09) * det, (a02 * b10 - a01 * b11 - a03 * b09) * det,
+      (a31 * b05 - a32 * b04 + a33 * b03) * det, (a22 * b04 - a21 * b05 - a23 * b03) * det,
+      (a12 * b08 - a10 * b11 - a13 * b07) * det, (a00 * b11 - a02 * b08 + a03 * b07) * det,
+      (a32 * b02 - a30 * b05 - a33 * b01) * det, (a20 * b05 - a22 * b02 + a23 * b01) * det,
+      (a10 * b10 - a11 * b08 + a13 * b06) * det, (a01 * b08 - a00 * b10 - a03 * b06) * det,
+      (a30 * b04 - a31 * b02 + a33 * b00) * det, (a21 * b02 - a20 * b04 - a23 * b00) * det,
+      (a11 * b07 - a10 * b09 - a12 * b06) * det, (a00 * b09 - a01 * b07 + a02 * b06) * det,
+      (a31 * b01 - a30 * b03 - a32 * b00) * det, (a20 * b03 - a21 * b01 + a22 * b00) * det
+    ]);
+  }
   function m4Compose(pos, rot, scale) {
     var cx = Math.cos(rot[0] || 0), sx = Math.sin(rot[0] || 0);
     var cy = Math.cos(rot[1] || 0), sy = Math.sin(rot[1] || 0);
@@ -370,7 +393,7 @@
     '  float dFill = max(dot(N, fillDir), 0.0);',
     '  float dRim = max(dot(N, rimDir), 0.0);',
     '  vec3 base = vCol;',
-    '  vec3 col = base * (0.26 + 0.62 * dKey + 0.22 * dFill);',
+    '  vec3 col = base * (0.34 + 0.56 * dKey + 0.24 * dFill);',
     '  /* сглаженный спекуляр: широкий и тихий, не пластиковый */',
     '  vec3 H = normalize(keyDir + V);',
     '  float spec = pow(max(dot(N, H), 0.0), 18.0) * 0.14;',
@@ -465,6 +488,8 @@
 
     this.model = null; this.parts = []; this.selected = -1; this.labels = [];
     this.labelsHidden = false;
+    /* точка вращения: «дом» (центр модели) и цель для плавного pivot-зума */
+    this.homeTarget = [0, 0, 0]; this.goalTarget = [0, 0, 0]; this.minCamR = 1;
     this.time = 0; this.last = 0; this.raf = null;
     this.explode = 0; this.explodeGoal = 0;
     this.autoRotate = true; this.dragging = false;
@@ -513,8 +538,12 @@
       if (self.gesture && self.gesture.type === 'pinch' && self.pointers.size >= 2) {
         var nd = self._pinchDist();
         if (nd > 4 && self.gesture.dist > 0) {
-          self.goal.zoom *= self.gesture.dist / nd;
-          self._clampZoom();
+          /* pivot-зум щипком: точка между пальцами остаётся на месте */
+          var vals = Array.from(self.pointers.values());
+          var rct = c.getBoundingClientRect();
+          var mx = (vals[0].x + vals[1].x) / 2 - rct.left;
+          var my = (vals[0].y + vals[1].y) / 2 - rct.top;
+          self.zoomAt(mx, my, self.gesture.dist / nd);
         }
         self.gesture.dist = nd;
         return;
@@ -545,8 +574,9 @@
     c.addEventListener('pointercancel', end);
     c.addEventListener('wheel', function (e) {
       e.preventDefault();
-      self.goal.zoom *= Math.exp(e.deltaY * 0.0012);
-      self._clampZoom();
+      /* pivot-зум колесом: точка под курсором остаётся на месте */
+      var rect = c.getBoundingClientRect();
+      self.zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.exp(e.deltaY * 0.0012));
     }, { passive: false });
     c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   };
@@ -578,7 +608,49 @@
     if (!shouldRun && this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
   };
   Renderer.prototype._clampZoom = function () {
-    this.goal.zoom = Math.max(0.45, Math.min(2.2, this.goal.zoom));
+    this.goal.zoom = Math.max(0.32, Math.min(2.4, this.goal.zoom));
+  };
+
+  /* pivot-зум: точка под курсором/пальцами остаётся на месте —
+     считаем луч через пиксель и двигаем цель пропорционально смене дистанции */
+  Renderer.prototype._pivotAt = function (cssX, cssY) {
+    if (!this.vp || !this.cssW || !this.cssH) return null;
+    var nx = (cssX / this.cssW) * 2 - 1, ny = 1 - (cssY / this.cssH) * 2;
+    var inv = m4Invert(this.vp);
+    if (!inv) return null;
+    function unproj(z) {
+      var v = [
+        nx * inv[0] + ny * inv[4] + z * inv[8] + inv[12],
+        nx * inv[1] + ny * inv[5] + z * inv[9] + inv[13],
+        nx * inv[2] + ny * inv[6] + z * inv[10] + inv[14],
+        nx * inv[3] + ny * inv[7] + z * inv[11] + inv[15]
+      ];
+      var w = v[3] || 1e-6;
+      return [v[0] / w, v[1] / w, v[2] / w];
+    }
+    var p0 = unproj(-1), p1 = unproj(1);
+    var d = norm3(sub3(p1, p0));
+    var n = norm3(sub3(this.eye, this.target));
+    var den = dot3(d, n);
+    if (Math.abs(den) < 1e-6) return null;
+    var t = dot3(sub3(this.target, p0), n) / den;
+    if (t < 0 || t > 400) return null;
+    return [p0[0] + d[0] * t, p0[1] + d[1] * t, p0[2] + d[2] * t];
+  };
+  Renderer.prototype.zoomAt = function (cssX, cssY, factor) {
+    var oz = this.goal.zoom;
+    var nz = Math.max(0.32, Math.min(2.4, oz * factor));
+    if (nz === oz) return;
+    var s = nz / oz;
+    var q = this._pivotAt(cssX, cssY);
+    if (q) {
+      this.goalTarget = [
+        this.goalTarget[0] + (q[0] - this.goalTarget[0]) * (1 - s),
+        this.goalTarget[1] + (q[1] - this.goalTarget[1]) * (1 - s),
+        this.goalTarget[2] + (q[2] - this.goalTarget[2]) * (1 - s)
+      ];
+    }
+    this.goal.zoom = nz;
   };
 
   Renderer.prototype.resize = function () {
@@ -600,6 +672,8 @@
     var t = Math.tan(this.fov / 2);
     var aspect = this.aspect || 1;
     this.baseDist = Math.max(fitV / t, fitH / (t * aspect)) * (cam.margin || 1.08);
+    /* радиус модели (примерно): ближе этого к центру камеру не пускаем */
+    this.minCamR = Math.max(0.4, this.baseDist * t * 0.92);
   };
 
   Renderer.prototype.disposeParts = function () {
@@ -628,6 +702,8 @@
         opacity: def.opacity === undefined ? 1 : def.opacity,
         transparent: !!def.transparent,
         pickable: def.pickable !== false,
+        /* видимость (изоляция/пресеты): плавный fade через visAlpha */
+        visGoal: 1, visAlpha: 1, bounds: null,
         buf: createPartBuffers(gl, def.builder),
         mat: new Float32Array(16), nm: new Float32Array(9), anchorWorld: [0, 0, 0]
       };
@@ -635,10 +711,13 @@
     });
     var cam = model.camera || {};
     this.target = (cam.target || [0, 0, 0]).slice();
+    this.homeTarget = this.target.slice();
+    this.goalTarget = this.target.slice();
     this.defGoal = { yaw: cam.yaw || 0, pitch: cam.pitch === undefined ? 0.2 : cam.pitch, zoom: cam.zoom || 1 };
     this.goal.yaw = this.defGoal.yaw; this.goal.pitch = this.defGoal.pitch; this.goal.zoom = this.defGoal.zoom;
     this.view.yaw = this.defGoal.yaw; this.view.pitch = this.defGoal.pitch; this.view.zoom = this.defGoal.zoom;
     this.explode = 0; this.explodeGoal = 0;
+    this._visDirty = true;
     this.selected = -1;
     this.updateBaseDist();
     this.updateCamera(0.016);
@@ -693,12 +772,102 @@
   };
   Renderer.prototype.setAutoRotate = function (v) { this.autoRotate = !!v; };
   Renderer.prototype.setExplode = function (v) { this.explodeGoal = Math.max(0, Math.min(1, v)); };
-  Renderer.prototype.zoomBy = function (factor) { this.goal.zoom = Math.max(0.45, Math.min(2.2, this.goal.zoom * factor)); };
+
+  /* ---------- видимость частей: изоляция и пресеты-фильтры ---------- */
+  Renderer.prototype.setPartVisible = function (index, visible) {
+    var rt = this.parts[index];
+    if (!rt) return;
+    rt.visGoal = visible ? 1 : 0;
+    this._visDirty = true;
+  };
+  Renderer.prototype.showAllParts = function () {
+    for (var i = 0; i < this.parts.length; i++) this.setPartVisible(i, true);
+  };
+  Renderer.prototype.showOnlyParts = function (indices) {
+    var set = {};
+    for (var s = 0; s < (indices || []).length; s++) set[indices[s]] = 1;
+    for (var i = 0; i < this.parts.length; i++) this.setPartVisible(i, !!set[i]);
+  };
+  Renderer.prototype.showOnlyPartIds = function (ids) {
+    var set = {};
+    for (var s = 0; s < (ids || []).length; s++) set[ids[s]] = 1;
+    for (var i = 0; i < this.parts.length; i++) this.setPartVisible(i, !!set[this.parts[i].def.id]);
+  };
+  /* радиус видимой области модели вокруг «дома» — для запрета въезда камеры в меши */
+  Renderer.prototype._updateVisRadius = function () {
+    var r = 0, i, rt;
+    for (i = 0; i < this.parts.length; i++) {
+      rt = this.parts[i];
+      if (rt.visGoal < 0.5) continue;
+      var b = this._partBounds(rt);
+      if (!b) continue;
+      var m = m4Compose(rt.pos, rt.rot, rt.scale);
+      var cc = transformPoint(m, b.center);
+      var d = Math.hypot(cc[0] - this.homeTarget[0], cc[1] - this.homeTarget[1], cc[2] - this.homeTarget[2]) + b.radius;
+      if (d > r) r = d;
+    }
+    this.visRadius = r || this.minCamR;
+    this._visDirty = false;
+  };
+
+  /* bounding box части — лениво, по вершинам меша (каждый 4-й) */
+  Renderer.prototype._partBounds = function (rt) {
+    if (rt.bounds) return rt.bounds;
+    var posA = rt.def && rt.def.builder && rt.def.builder.pos;
+    if (!posA || !posA.length) return null;
+    var min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], i, k;
+    for (i = 0; i < posA.length; i += 12) {
+      for (k = 0; k < 3; k++) {
+        var v = posA[i + k];
+        if (v < min[k]) min[k] = v;
+        if (v > max[k]) max[k] = v;
+      }
+    }
+    var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+    var radius = 0;
+    for (i = 0; i < 8; i++) {
+      var cx = (i & 1) ? max[0] : min[0], cy = (i & 2) ? max[1] : min[1], cz = (i & 4) ? max[2] : min[2];
+      var d = Math.hypot(cx - center[0], cy - center[1], cz - center[2]);
+      if (d > radius) radius = d;
+    }
+    rt.bounds = { center: center, radius: Math.max(radius, 0.05) };
+    return rt.bounds;
+  };
+  /* плавный подлёт камеры к выбранной части (fit-to-bounds) */
+  Renderer.prototype.fitToPart = function (index) {
+    var rt = this.parts[index];
+    if (!rt) return;
+    var b = this._partBounds(rt);
+    if (!b) return;
+    var m = m4Compose(rt.pos, rt.rot, rt.scale);
+    var c = transformPoint(m, b.center);
+    c[0] += rt.explode[0] * this.explodeGoal;
+    c[1] += rt.explode[1] * this.explodeGoal;
+    c[2] += rt.explode[2] * this.explodeGoal;
+    this.goalTarget = c;
+    var cam = (this.model && this.model.camera) || {};
+    var ez = cam.explodeZoom === undefined ? 0.30 : cam.explodeZoom;
+    var need = (b.radius / Math.tan(this.fov / 2)) * 1.3 * (1 + this.explodeGoal * ez);
+    this.goal.zoom = Math.max(0.32, Math.min(2.4, need / (this.baseDist || 1)));
+    /* на широком канвасе уводим часть влево от центра, чтобы карточка её не закрывала */
+    var dist = this.baseDist * this.goal.zoom;
+    if (this.cssW > 560 && dist > 0) {
+      var yaw = this.goal.yaw, pitch = this.goal.pitch;
+      var dir = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+      var rl = Math.hypot(dir[2], -dir[0]) || 1;
+      var visW = 2 * Math.tan(this.fov / 2) * this.aspect * dist;
+      var shift = visW * 0.28;
+      c[0] += (dir[2] / rl) * shift;
+      c[2] += (-dir[0] / rl) * shift;
+    }
+  };
+  Renderer.prototype.zoomBy = function (factor) { this.goal.zoom = Math.max(0.32, Math.min(2.4, this.goal.zoom * factor)); };
   Renderer.prototype.resetView = function () {
     var g = this.defGoal, yaw = g.yaw;
     while (yaw - this.view.yaw > PI) yaw -= 2 * PI;
     while (yaw - this.view.yaw < -PI) yaw += 2 * PI;
     this.goal.yaw = yaw; this.goal.pitch = g.pitch; this.goal.zoom = g.zoom;
+    this.goalTarget = this.homeTarget.slice();
   };
 
   Renderer.prototype.updateCamera = function (dt) {
@@ -708,15 +877,36 @@
     this.view.pitch += (this.goal.pitch - this.view.pitch) * k;
     this.view.zoom += (this.goal.zoom - this.view.zoom) * k;
     this.explode += (this.explodeGoal - this.explode) * (1 - Math.exp(-dt * 8));
+    /* точка вращения плавно догоняет цель pivot-зума */
+    this.target[0] += (this.goalTarget[0] - this.target[0]) * k;
+    this.target[1] += (this.goalTarget[1] - this.target[1]) * k;
+    this.target[2] += (this.goalTarget[2] - this.target[2]) * k;
     var cam = (this.model && this.model.camera) || {};
     var ez = cam.explodeZoom === undefined ? 0.30 : cam.explodeZoom;
     var dist = this.baseDist * this.view.zoom * (1 + this.explode * ez);
+    /* не пускаем камеру внутрь видимой модели: цель не дальше dist - visRadius*0.85 от «дома» */
+    if (this._visDirty || this.visRadius === undefined) this._updateVisRadius();
+    var maxOff = Math.max(0, dist - Math.max(this.visRadius * 0.85, 0.3));
+    this._clampTarget(this.target, maxOff);
+    this._clampTarget(this.goalTarget, maxOff);
     var cp = Math.cos(this.view.pitch), sp = Math.sin(this.view.pitch);
     this.eye = [
       this.target[0] + dist * cp * Math.sin(this.view.yaw),
       this.target[1] + dist * sp,
       this.target[2] + dist * cp * Math.cos(this.view.yaw)
     ];
+  };
+
+  /* цель вращения не дальше maxOff от «дома» — иначе камера заезжает внутрь мешей */
+  Renderer.prototype._clampTarget = function (t, maxOff) {
+    var dx = t[0] - this.homeTarget[0], dy = t[1] - this.homeTarget[1], dz = t[2] - this.homeTarget[2];
+    var l = Math.hypot(dx, dy, dz);
+    if (l > maxOff && l > 0) {
+      var f = maxOff / l;
+      t[0] = this.homeTarget[0] + dx * f;
+      t[1] = this.homeTarget[1] + dy * f;
+      t[2] = this.homeTarget[2] + dz * f;
+    }
   };
 
   Renderer.prototype.updateMatrices = function () {
@@ -748,6 +938,12 @@
       /* лёгкое парение: медленный bob всей модели по Y (3-4px на экране) */
       var bob = Math.sin(self.time * 0.9 + self.bobPhase) * 0.022;
       for (var bi = 0; bi < self.parts.length; bi++) self.parts[bi].bobY = bob;
+      /* плавный fade видимости частей (~200 мс) — для изоляции и пресетов */
+      var fadeK = 1 - Math.exp(-dt * 16);
+      for (var fi = 0; fi < self.parts.length; fi++) {
+        var frt = self.parts[fi];
+        frt.visAlpha += (frt.visGoal - frt.visAlpha) * fadeK;
+      }
       self.updateMatrices();
       self.render();
     }
@@ -789,18 +985,20 @@
     gl.uniform1f(p.uTime, this.time);
 
     var i, rt;
+    var blend = [];
     for (i = 0; i < this.parts.length; i++) {
       rt = this.parts[i];
-      if (!rt.transparent) { this._drawPart(rt, false); }
+      if (rt.visAlpha <= 0.01) continue; /* полностью скрытая часть */
+      if (!rt.transparent && rt.visAlpha > 0.985) { this._drawPart(rt, false); }
+      else blend.push(rt); /* прозрачные и догасающие — в проход с блендингом */
     }
-    var trans = this.parts.filter(function (r) { return r.transparent; });
-    trans.sort(function (a, b) {
+    blend.sort(function (a, b) {
       var da = Math.hypot(a.anchorWorld[0] - self.eye[0], a.anchorWorld[1] - self.eye[1], a.anchorWorld[2] - self.eye[2]);
       var db = Math.hypot(b.anchorWorld[0] - self.eye[0], b.anchorWorld[1] - self.eye[1], b.anchorWorld[2] - self.eye[2]);
       return db - da;
     });
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    for (i = 0; i < trans.length; i++) this._drawPart(trans[i], true);
+    for (i = 0; i < blend.length; i++) this._drawPart(blend[i], true);
     gl.depthMask(true); gl.disable(gl.BLEND);
     gl.disableVertexAttribArray(p.aNor); gl.disableVertexAttribArray(p.aCol);
 
@@ -820,7 +1018,7 @@
     var hc = C(def.color || '#7cf29b');
     gl.uniform3f(p.uHiColor, hc[0], hc[1], hc[2]);
     gl.uniform1f(p.uHi, hi); gl.uniform1f(p.uDim, dim);
-    gl.uniform1f(p.uOpacity, rt.opacity); gl.uniform1f(p.uGlow, glow);
+    gl.uniform1f(p.uOpacity, rt.opacity * rt.visAlpha); gl.uniform1f(p.uGlow, glow);
     var size = rt.buf.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
     this._bindPart(rt, false);
     gl.drawElements(gl.TRIANGLES, rt.buf.count, size, 0);
@@ -876,11 +1074,13 @@
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     for (i = 0; i < this.parts.length; i++) {
       rt = this.parts[i];
+      if (rt.visAlpha < 0.5) continue; /* скрытые части не пикаем */
       if (rt.transparent && rt.pickable) this._drawPick(rt);
     }
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     for (i = 0; i < this.parts.length; i++) {
       rt = this.parts[i];
+      if (rt.visAlpha < 0.5) continue;
       if (!rt.transparent && rt.pickable) this._drawPick(rt);
     }
     var px = Math.max(0, Math.min(this.canvas.width - 1, Math.floor(cssX * this.dpr)));
@@ -902,6 +1102,7 @@
     var cx = w / 2, cy = h / 2;
     for (var i = 0; i < this.labels.length; i++) {
       var lb = this.labels[i], rt = lb.rt;
+      if (rt.visAlpha < 0.5) { lb.el.style.display = 'none'; continue; }
       var pr = project(this.vp, rt.anchorWorld, w, h);
       if (!pr || pr.x < -40 || pr.x > w + 40 || pr.y < -20 || pr.y > h + 20) {
         lb.el.style.display = 'none';
@@ -921,6 +1122,6 @@
 
   global.BioEngine = {
     P: P, MeshBuilder: MeshBuilder, C: C, mixC: mixC, shadeC: shadeC, Renderer: Renderer,
-    math: { norm3: norm3, cross3: cross3, sub3: sub3, dot3: dot3, m4Compose: m4Compose, m4Mul: m4Mul, m4LookAt: m4LookAt, m4Perspective: m4Perspective, normalMat3: normalMat3, transformPoint: transformPoint, applyMat3: applyMat3, project: project }
+    math: { norm3: norm3, cross3: cross3, sub3: sub3, dot3: dot3, m4Compose: m4Compose, m4Mul: m4Mul, m4Invert: m4Invert, m4LookAt: m4LookAt, m4Perspective: m4Perspective, normalMat3: normalMat3, transformPoint: transformPoint, applyMat3: applyMat3, project: project }
   };
 })(window);
