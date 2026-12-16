@@ -111,7 +111,12 @@
     return sc ? sc.parts.filter(function (p) { return p.learnable !== false; }) : [];
   }
   var TOTAL = MODELS.reduce(function (s, m) { return s + learnableParts(m).length; }, 0);
-  function setTotal(n) { TOTAL = n; }
+  function updateHeroStats() {
+    var sm = $('statModels'), ss = $('statStructures');
+    if (sm) sm.textContent = MODELS.length;
+    if (ss) ss.textContent = TOTAL;
+  }
+  function setTotal(n) { TOTAL = n; updateHeroStats(); }
 
   function learnedCount() {
     var n = 0;
@@ -545,9 +550,7 @@
     renderFacts();
     renderQuiz();
 
-    var sm = $('statModels'), ss = $('statStructures');
-    if (sm) sm.textContent = MODELS.length;
-    if (ss) ss.textContent = TOTAL;
+    updateHeroStats();
 
     var hint = $('stageHint');
     if (hint && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
