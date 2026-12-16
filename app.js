@@ -53,6 +53,142 @@
     });
   }
 
+  /* ---------- пустое состояние с SVG-иллюстрацией (п.13) ---------- */
+  function emptyState(title, text) {
+    return '<div class="empty-state">' +
+      '<svg viewBox="0 0 96 96" fill="none" aria-hidden="true">' +
+      '<circle cx="44" cy="44" r="24" stroke="var(--mint)" stroke-width="3" opacity=".55"/>' +
+      '<path d="M61 61l14 14" stroke="var(--mint)" stroke-width="4" stroke-linecap="round" opacity=".55"/>' +
+      '<path d="M36 44c2-6 8-10 14-10" stroke="var(--cyan)" stroke-width="3" stroke-linecap="round" opacity=".8"/>' +
+      '<circle cx="74" cy="22" r="3" fill="var(--violet)" opacity=".6"/>' +
+      '<circle cx="20" cy="68" r="2.5" fill="var(--violet)" opacity=".5"/>' +
+      '</svg><b>' + esc(title) + '</b><span>' + esc(text) + '</span></div>';
+  }
+
+  /* ---------- блок ошибки с кнопкой «Повторить» (п.14) ---------- */
+  function removeLoadError() {
+    var old = document.querySelector('.load-error');
+    if (old) old.remove();
+  }
+  function showLoadError(title, text, onRetry) {
+    removeLoadError();
+    var host = $('canvasWrap');
+    if (!host) return;
+    var card = document.createElement('div');
+    card.className = 'load-error';
+    card.innerHTML = '<b>' + esc(title) + '</b><p>' + esc(text) + '</p>' +
+      '<button type="button" class="btn btn-ghost btn-small" data-retry>Повторить</button>';
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('[data-retry]')) { removeLoadError(); if (onRetry) onRetry(); }
+    });
+    host.appendChild(card);
+  }
+
+  /* ---------- тема: авто / светлая / тёмная (пп. 2–3) ---------- */
+  var THEME_KEY = 'biolab.theme.v1';
+  var themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function getThemeMode() {
+    try {
+      var m = localStorage.getItem(THEME_KEY);
+      if (m === 'light' || m === 'dark') return m;
+    } catch (e) {}
+    return 'auto';
+  }
+  function resolvedTheme() {
+    var mode = getThemeMode();
+    if (mode !== 'auto') return mode;
+    return themeMedia && themeMedia.matches ? 'dark' : 'light';
+  }
+  var THEME_TIPS = { auto: 'Тема: как в системе', light: 'Тема: светлая', dark: 'Тема: тёмная' };
+  function applyTheme() {
+    var mode = getThemeMode();
+    var eff = resolvedTheme();
+    document.documentElement.setAttribute('data-theme', eff);
+    var btn = $('themeToggle');
+    if (btn) {
+      btn.setAttribute('data-mode', mode);
+      btn.setAttribute('data-tip', THEME_TIPS[mode]);
+      btn.setAttribute('aria-label', 'Переключить тему. ' + THEME_TIPS[mode]);
+    }
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < metas.length; i++) metas[i].removeAttribute('media');
+    if (metas[0]) metas[0].setAttribute('content', eff === 'dark' ? '#0b1220' : '#fbfcfe');
+  }
+  function initTheme() {
+    applyTheme();
+    var btn = $('themeToggle');
+    if (btn) btn.addEventListener('click', function () {
+      var order = ['auto', 'light', 'dark'];
+      var cur = getThemeMode();
+      var next = order[(order.indexOf(cur) + 1) % order.length];
+      try {
+        if (next === 'auto') localStorage.removeItem(THEME_KEY);
+        else localStorage.setItem(THEME_KEY, next);
+      } catch (e) {}
+      applyTheme();
+      showToast(next === 'auto' ? 'Тема следит за настройками системы' :
+        (next === 'dark' ? 'Включена тёмная тема' : 'Включена светлая тема'));
+    });
+    if (themeMedia) {
+      var onChange = function () { if (getThemeMode() === 'auto') applyTheme(); };
+      if (themeMedia.addEventListener) themeMedia.addEventListener('change', onChange);
+      else if (themeMedia.addListener) themeMedia.addListener(onChange);
+    }
+  }
+
+  /* ---------- скролл-эффекты: компактная шапка (п.9), прогресс чтения (п.10), кольцо «наверх» (п.15) ---------- */
+  function initScrollFx() {
+    var header = document.querySelector('.site-header');
+    var bar = $('readProgressBar');
+    var toTop = $('toTop');
+    var ring = $('toTopRing');
+    var pending = false;
+    function update() {
+      pending = false;
+      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+      if (header) header.classList.toggle('is-scrolled', y > 8);
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      var p = max > 0 ? Math.min(1, y / max) : 0;
+      if (bar) bar.style.width = (p * 100).toFixed(2) + '%';
+      if (toTop) toTop.classList.toggle('is-show', y > 480);
+      if (ring) ring.style.setProperty('--ring', (113.1 * (1 - p)).toFixed(1));
+    }
+    window.addEventListener('scroll', function () {
+      if (!pending) { pending = true; requestAnimationFrame(update); }
+    }, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    update();
+    if (toTop) toTop.addEventListener('click', function () {
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    });
+  }
+
+  /* ---------- экран приветствия (п.24): один раз, флаг в localStorage ---------- */
+  var WELCOME_KEY = 'biolab.welcome.v1';
+  function initWelcome() {
+    var wl = $('welcome');
+    if (!wl) return;
+    var seen = false;
+    try { seen = localStorage.getItem(WELCOME_KEY) === '1'; } catch (e) {}
+    if (seen) return;
+    function close() {
+      wl.classList.remove('is-open');
+      try { localStorage.setItem(WELCOME_KEY, '1'); } catch (err) {}
+      setTimeout(function () { wl.hidden = true; }, 320);
+    }
+    wl.hidden = false;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { wl.classList.add('is-open'); });
+    });
+    wl.addEventListener('click', function (e) {
+      if (e.target.closest('#welcomeGo') || e.target.closest('[data-welcome-close]')) close();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && wl.classList.contains('is-open')) close();
+    });
+  }
+
   /* ---------- состояние и прогресс ---------- */
   var state = { modelId: MODELS.length ? MODELS[0].id : null, selectedId: null, selectedIdx: -1, studied: {}, quizBest: 0, labels: false, autoRotate: true, isolateId: null, preset: 'all' };
   function loadProgress() {
@@ -82,15 +218,33 @@
   (function () {
     if (!window.BIO_ANATOMY) return;
     var wrap = $('canvasWrap');
-    var el = null;
+    var skel = null;
     function setState(st) {
-      if (!el) { el = document.createElement('div'); el.className = 'glb-status'; wrap && wrap.appendChild(el); }
-      var txt = { fetch: 'Загружаю реальную анатомию… (~8 МБ)', decode: 'Распаковываю…', done: '', fail: 'Не удалось загрузить модель — показана упрощённая версия' };
-      el.textContent = txt[st] || '';
-      el.classList.toggle('is-fail', st === 'fail');
-      if (st === 'done') setTimeout(function () { el && el.remove(); el = null; }, 300);
+      if (st === 'fetch' || st === 'decode') {
+        if (!skel) {
+          skel = document.createElement('div');
+          skel.className = 'glb-skeleton';
+          skel.innerHTML = '<span class="glb-skel-text"></span>' +
+            '<span class="skel w80"></span><span class="skel w60"></span><span class="skel w40"></span>';
+          wrap.appendChild(skel);
+        }
+        skel.querySelector('.glb-skel-text').textContent =
+          st === 'fetch' ? 'Загружаю реальную анатомию… (~8 МБ)' : 'Распаковываю…';
+        return;
+      }
+      if (st === 'done') {
+        if (skel) { skel.remove(); skel = null; }
+        removeLoadError();
+        return;
+      }
+      if (st === 'fail') {
+        if (skel) { skel.remove(); skel = null; }
+        showLoadError('Не удалось загрузить модель анатомии',
+          'Показана упрощённая версия. Проверь соединение — и попробуй ещё раз.',
+          retryAnatomy);
+      }
     }
-    window.BIO_ANATOMY.start(function (built) {
+    function onBuilt(built) {
       builtById.body = built;
       var bodyDef = null;
       for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === 'body') bodyDef = MODELS[i];
@@ -100,7 +254,15 @@
         window.__bioRenderer.setModel(bodyDef, built.parts);
       }
       renderChips(); renderModelHeader(); updateProgressUI(); renderFilterChips();
-    }, setState);
+    }
+    function loadAnatomy() {
+      window.BIO_ANATOMY.start(onBuilt, setState);
+    }
+    function retryAnatomy() {
+      if (window.BIO_ANATOMY.reset) window.BIO_ANATOMY.reset();
+      loadAnatomy();
+    }
+    loadAnatomy();
   })();
   function currentModel() {
     for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === state.modelId) return MODELS[i];
@@ -111,10 +273,27 @@
     return sc ? sc.parts.filter(function (p) { return p.learnable !== false; }) : [];
   }
   var TOTAL = MODELS.reduce(function (s, m) { return s + learnableParts(m).length; }, 0);
+  /* счётчики «догоняют» значение за 600мс (п.19) */
+  function animateValue(el, to) {
+    if (!el) return;
+    var from = parseInt(el.textContent, 10) || 0;
+    if (from === to) { el.textContent = to; return; }
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = to; return; }
+    var start = null;
+    function step(ts) {
+      if (start === null) start = ts;
+      var k = Math.min(1, (ts - start) / 600);
+      var eased = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(from + (to - from) * eased);
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
   function updateHeroStats() {
-    var sm = $('statModels'), ss = $('statStructures');
-    if (sm) sm.textContent = MODELS.length;
-    if (ss) ss.textContent = TOTAL;
+    animateValue($('statSteps'), 5);
+    animateValue($('statLessonsHero'), 15);
+    animateValue($('statModels'), MODELS.length);
+    animateValue($('statStructures'), TOTAL);
   }
   function setTotal(n) { TOTAL = n; updateHeroStats(); }
 
@@ -131,13 +310,43 @@
     return n;
   }
 
+  /* ---------- тосты (п.11): иконка статуса, автоскрытие 4с, закрытие кликом/свайпом ---------- */
   var toastTimer = null;
-  function showToast(text) {
-    var t = $('toast'); if (!t) return;
-    t.textContent = text;
-    t.classList.add('is-show');
+  var TOAST_ICONS = {
+    info: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 8h.01M12 11.5v4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    success: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M8.5 12.5l2.5 2.5 4.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v5.5M12 16.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+  };
+  function hideToast() {
+    var t = $('toast');
+    if (!t) return;
+    t.classList.remove('is-show');
+    t.classList.add('is-hide');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('is-show'); }, 2400);
+  }
+  function showToast(text, type) {
+    var t = $('toast');
+    if (!t) return;
+    type = TOAST_ICONS[type] ? type : 'info';
+    t.innerHTML = '<span class="toast-ico">' + TOAST_ICONS[type] + '</span><span class="toast-text">' + esc(text) + '</span>';
+    t.className = 'toast is-show is-' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 4000);
+  }
+  function initToast() {
+    var t = $('toast');
+    if (!t) return;
+    /* закрытие кликом */
+    t.addEventListener('click', hideToast);
+    /* закрытие свайпом */
+    var startY = null;
+    t.addEventListener('pointerdown', function (e) { startY = e.clientY; });
+    t.addEventListener('pointermove', function (e) {
+      if (startY === null) return;
+      if (Math.abs(e.clientY - startY) > 24) { startY = null; hideToast(); }
+    });
+    t.addEventListener('pointerup', function () { startY = null; });
+    t.addEventListener('pointercancel', function () { startY = null; });
   }
 
   /* ---------- обновление прогресса ---------- */
@@ -145,8 +354,8 @@
     var done = learnedCount();
     var pct = TOTAL ? Math.round(done / TOTAL * 100) : 0;
     var pc = $('progressCount'), pt = $('progressTotal'), ring = $('progressRing'), pill = $('progressPill');
-    if (pc) pc.textContent = done;
-    if (pt) pt.textContent = TOTAL;
+    animateValue(pc, done);
+    animateValue(pt, TOTAL);
     if (ring) ring.style.setProperty('--p', pct);
     if (pill) pill.setAttribute('aria-label', 'Изучено ' + done + ' из ' + TOTAL + ' структур');
 
@@ -200,7 +409,7 @@
       var cls = 'part-chip' + (state.studied[key] ? ' is-studied' : '') + (state.selectedId === p.id ? ' is-active' : '');
       return '<button type="button" class="' + cls + '" data-part="' + p.id + '" style="--c:' + p.color + '">' +
         '<span class="chip-dot"></span>' + esc(p.name) + '<span class="chip-check">✓</span></button>';
-    }).join('') || '<div class="parts-nofind">Не нашлось — попробуй другое слово</div>';
+    }).join('') || emptyState('Ничего не нашлось', 'Попробуй другое слово или очисти поиск.');
   }
 
   /* ---------- карточка структуры ---------- */
@@ -417,8 +626,8 @@
         saveProgress();
         updateProgressUI();
         var done = learnedCount();
-        if (done === TOTAL) showToast('Все ' + TOTAL + ' структур изучены — лаборатория пройдена полностью!');
-        else if (done % 10 === 0) showToast('✓ Изучено ' + done + ' из ' + TOTAL + ' структур');
+        if (done === TOTAL) showToast('Все ' + TOTAL + ' структур изучены — лаборатория пройдена полностью!', 'success');
+        else if (done % 10 === 0) showToast('Изучено ' + done + ' из ' + TOTAL + ' структур', 'success');
       }
       renderInfo(part);
       /* листаем структуры в режиме изоляции — изолируем новую часть */
@@ -638,10 +847,14 @@
     /* ---------- ленивая инициализация 3D-движка ----------
        Движок создаётся при первом появлении лаборатории на экране,
        а не при загрузке страницы — чтобы hero и курс открывались мгновенно. */
-    var glError = $('glError');
     var renderer = null;
     var labSection = $('lab');
     var engineStarted = false;
+    var GL_ERR = function () {
+      showLoadError('Не удалось запустить 3D',
+        'Похоже, браузер не поддерживает WebGL. Попробуй открыть сайт в Chrome.',
+        retryEngine);
+    };
 
     function startEngine() {
       if (engineStarted) return;
@@ -651,12 +864,11 @@
           renderer = new E.Renderer($('bioCanvas'), {
             labelsEl: $('labels'),
             onSelect: onSelect,
-            onError: function (msg) { if (glError) glError.hidden = false; }
+            onError: GL_ERR
           });
         }
       } catch (err) {
         console.error(err); renderer = null;
-        if (glError) glError.hidden = false;
       }
       window.__bioRenderer = renderer || null;
 
@@ -664,9 +876,15 @@
         renderer.setModel(currentModel(), builtById[state.modelId].parts);
         renderer.setAutoRotate(state.autoRotate);
         applyLabelsMode();
-      } else if (glError) {
-        glError.hidden = false;
+      } else {
+        GL_ERR();
       }
+    }
+    function retryEngine() {
+      engineStarted = false;
+      renderer = null;
+      removeLoadError();
+      startEngine();
     }
 
     if ('IntersectionObserver' in window && labSection) {
@@ -739,12 +957,12 @@
           return;
         }
         var req = stageCard.requestFullscreen || stageCard.webkitRequestFullscreen;
-        if (!req) { showToast('Полноэкранный режим не поддерживается браузером.'); return; }
+        if (!req) { showToast('Полноэкранный режим не поддерживается браузером.', 'error'); return; }
         try {
           var p = req.call(stageCard);
-          if (p && p.catch) p.catch(function () { showToast('Не удалось открыть модель на весь экран.'); });
+          if (p && p.catch) p.catch(function () { showToast('Не удалось открыть модель на весь экран.', 'error'); });
         } catch (err) {
-          showToast('Не удалось открыть модель на весь экран.');
+          showToast('Не удалось открыть модель на весь экран.', 'error');
         }
       });
       document.addEventListener('fullscreenchange', syncFullscreen);
@@ -843,6 +1061,12 @@
     /* онбординг 3D-лаборатории: один раз, флаг в localStorage */
     initOnboarding();
 
+    /* волна 1: тема, скролл-эффекты, тосты, приветствие */
+    initTheme();
+    initScrollFx();
+    initToast();
+    initWelcome();
+
     /* подсветка текущего раздела в меню */
     var navLinks = document.querySelectorAll('.main-nav a');
     var navMap = {};
@@ -870,24 +1094,9 @@
       for (var key2 in navMap) navSpy.observe(document.getElementById(key2));
     }
 
-    /* кнопка «наверх»: плавное появление после прокрутки */
-    var toTop = document.getElementById('toTop');
-    if (toTop) {
-      var syncToTop = function () {
-        var y = window.pageYOffset || document.documentElement.scrollTop || 0;
-        toTop.classList.toggle('is-show', y > 480);
-      };
-      window.addEventListener('scroll', syncToTop, { passive: true });
-      syncToTop();
-      toTop.addEventListener('click', function () {
-        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-      });
-    }
-
-    /* появление блоков при скролле */
+    /* появление блоков при скролле (п.5) */
     if ('IntersectionObserver' in window && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-      var els = document.querySelectorAll('.section-head, .quiz-card, .fact-card, .footer-inner');
+      var els = document.querySelectorAll('.section-head, .quiz-card, .fact-card, .footer-inner, .course-dash, .levels, .glossary-tools, .route-inner');
       var arr = Array.prototype.slice.call(els);
       arr.forEach(function (el) { el.classList.add('reveal'); });
       var io = new IntersectionObserver(function (entries) {
@@ -965,4 +1174,8 @@
   else init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', highlightNextRouteStep);
   else highlightNextRouteStep();
+
+  /* футер: текущий год (п.22) */
+  var fy = document.getElementById('footerYear');
+  if (fy) fy.textContent = new Date().getFullYear();
 })();

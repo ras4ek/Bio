@@ -2,7 +2,7 @@
    Стратегия: кэш-приоритет для оболочки сайта (первыми — при установке),
    кэш-с-обновлением для остальных запросов; GLB-модель кэшируется
    после первой загрузки, чтобы анатомия работала и без сети. */
-var CACHE = 'biolab-v9';
+var CACHE = 'biolab-v10';
 var CORE = [
   './',
   'index.html',
@@ -19,6 +19,7 @@ var CORE = [
   'glossary.js',
   'quizbank.js',
   'manifest.json',
+  'favicon.svg',
   'icon.svg',
   'icon-maskable.svg'
 ];

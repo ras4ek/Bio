@@ -337,5 +337,5 @@
       });
   }
 
-  window.BIO_ANATOMY = { start: start, specCount: SPEC.length };
+  window.BIO_ANATOMY = { start: start, reset: function () { started = false; }, specCount: SPEC.length };
 })();
