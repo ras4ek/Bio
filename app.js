@@ -78,7 +78,30 @@
     if (builtById[m.id] && builtById[m.id].animate && !m.animate) m.animate = builtById[m.id].animate;
   });
 
-  /* ---------- анатомия тела: процедурная модель строится мгновенно, без загрузки файлов ---------- */
+  /* ---------- реалистичная анатомия: ленивая загрузка GLB ---------- */
+  (function () {
+    if (!window.BIO_ANATOMY) return;
+    var wrap = $('canvasWrap');
+    var el = null;
+    function setState(st) {
+      if (!el) { el = document.createElement('div'); el.className = 'glb-status'; wrap && wrap.appendChild(el); }
+      var txt = { fetch: 'Загружаю реальную анатомию… (~8 МБ)', decode: 'Распаковываю…', done: '', fail: 'Не удалось загрузить модель — показана упрощённая версия' };
+      el.textContent = txt[st] || '';
+      el.classList.toggle('is-fail', st === 'fail');
+      if (st === 'done') setTimeout(function () { el && el.remove(); el = null; }, 300);
+    }
+    window.BIO_ANATOMY.start(function (built) {
+      builtById.body = built;
+      var bodyDef = null;
+      for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === 'body') bodyDef = MODELS[i];
+      if (bodyDef && built.animate) bodyDef.animate = built.animate;
+      setTotal(MODELS.reduce(function (s, m) { return s + learnableParts(m).length; }, 0));
+      if (state.modelId === 'body' && window.__bioRenderer && window.__bioRenderer.gl) {
+        window.__bioRenderer.setModel(bodyDef, built.parts);
+      }
+      renderChips(); renderModelHeader(); updateProgressUI(); renderFilterChips();
+    }, setState);
+  })();
   function currentModel() {
     for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === state.modelId) return MODELS[i];
     return MODELS[0];
@@ -356,13 +379,18 @@
     { id: 'all', name: 'Всё', ids: null },
     { id: 'skin', name: 'Кожа', ids: ['skin'] },
     { id: 'organs', name: 'Органы', ids: [
-      'brain', 'lungs', 'heart', 'stomach', 'liver', 'gut', 'kidneys'
+      'brain', 'cerebellum', 'brainstem', 'spinalcord', 'nerves', 'pituitary', 'eyes',
+      'lungs', 'trachea', 'larynx', 'pharynx', 'heart',
+      'esophagus', 'stomach', 'liver', 'gallbladder', 'pancreas', 'intestines', 'colon',
+      'kidneys', 'adrenals', 'ureters', 'bladder', 'spleen', 'thymus', 'tongue', 'salivary',
+      'diaphragm', 'pelvicfloor', 'reproductive'
     ] },
     { id: 'skeleton', name: 'Скелет', ids: [
-      'skull', 'mandible', 'spine', 'ribs', 'sternum', 'clavicles', 'scapulae', 'pelvis',
+      'skull', 'mandible', 'spine', 'sternum', 'ribs', 'clavicles', 'scapulae', 'pelvis',
       'humerus', 'forearm', 'hands', 'femur', 'patella', 'lowerleg', 'feet'
     ] },
-    { id: 'vessels', name: 'Сосуды', ids: ['aorta', 'carotids', 'arteries', 'venacava', 'veins'] }
+    { id: 'vessels', name: 'Сосуды', ids: ['pulmonary', 'aorta', 'carotids', 'venacava', 'arteries', 'veins'] },
+    { id: 'muscles', name: 'Мышцы', ids: ['m_torso', 'm_arm', 'm_leg', 'm_neck'] }
   ];
   function renderFilterChips() {
     var host = $('filterChips');
