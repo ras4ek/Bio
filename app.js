@@ -359,9 +359,10 @@
       'brain', 'lungs', 'heart', 'stomach', 'liver', 'gut', 'kidneys'
     ] },
     { id: 'skeleton', name: 'Скелет', ids: [
-      'skull', 'spine', 'ribcage', 'pelvis', 'armbones', 'legbones'
+      'skull', 'mandible', 'spine', 'ribs', 'sternum', 'clavicles', 'scapulae', 'pelvis',
+      'humerus', 'forearm', 'hands', 'femur', 'patella', 'lowerleg', 'feet'
     ] },
-    { id: 'vessels', name: 'Сосуды', ids: ['arteries', 'veins'] }
+    { id: 'vessels', name: 'Сосуды', ids: ['aorta', 'carotids', 'arteries', 'venacava', 'veins'] }
   ];
   function renderFilterChips() {
     var host = $('filterChips');
