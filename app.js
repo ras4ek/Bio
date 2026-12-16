@@ -188,16 +188,19 @@
   }
 
   /* ---------- список структур ---------- */
+  var partsQuery = '';
   function renderChips() {
     var m = currentModel(), parts = learnableParts(m);
     var host = $('partsList');
     $('partsCount').textContent = modelLearnedCount(m) + ' / ' + parts.length;
-    host.innerHTML = parts.map(function (p) {
+    var q = partsQuery.toLowerCase();
+    var shown = q ? parts.filter(function (p) { return p.name.toLowerCase().indexOf(q) >= 0; }) : parts;
+    host.innerHTML = shown.map(function (p) {
       var key = m.id + ':' + p.id;
       var cls = 'part-chip' + (state.studied[key] ? ' is-studied' : '') + (state.selectedId === p.id ? ' is-active' : '');
       return '<button type="button" class="' + cls + '" data-part="' + p.id + '" style="--c:' + p.color + '">' +
         '<span class="chip-dot"></span>' + esc(p.name) + '<span class="chip-check">✓</span></button>';
-    }).join('');
+    }).join('') || '<div class="parts-nofind">Не нашлось — попробуй другое слово</div>';
   }
 
   /* ---------- карточка структуры ---------- */
@@ -722,6 +725,13 @@
     $('partsList').addEventListener('click', function (e) {
       var b = e.target.closest('.part-chip');
       if (b) selectPartById(b.getAttribute('data-part'));
+    });
+
+    /* поиск по структурам */
+    var psInput = $('partsSearch');
+    if (psInput) psInput.addEventListener('input', function () {
+      partsQuery = psInput.value.trim();
+      renderChips();
     });
 
     /* карточка структуры: закрыть, следующая, предыдущая */

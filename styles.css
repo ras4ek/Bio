@@ -1255,3 +1255,26 @@ body:has(.canvas-wrap.sheet-open) .to-top { opacity: 0; pointer-events: none; }
 
 .footer-attribution { font-size: 12px; opacity: .75; }
 .footer-attribution a { color: inherit; }
+
+/* поиск по структурам модели */
+.parts-search {
+  display: flex; align-items: center; gap: 8px;
+  margin: 10px 0 12px; padding: 8px 12px;
+  background: var(--surface-2, rgba(0,0,0,.04));
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 12px;
+  color: var(--muted, #6b7280);
+  transition: border-color var(--t-fast, .15s), box-shadow var(--t-fast, .15s);
+}
+.parts-search:focus-within {
+  border-color: var(--accent, #12a06c);
+  box-shadow: 0 0 0 3px rgba(18,160,108,.12);
+}
+.parts-search input {
+  flex: 1; border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 13px; color: var(--text, #1a2430);
+}
+.parts-nofind {
+  padding: 14px 4px; font-size: 13px; color: var(--muted, #6b7280);
+  text-align: center;
+}
