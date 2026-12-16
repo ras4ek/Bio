@@ -22,7 +22,57 @@
       var t = i / n * Math.PI * 2, cs = Math.cos(t) * radius, sn = Math.sin(t) * radius * sq;
       pts.push([center[0] + u[0] * cs + v[0] * sn, center[1] + u[1] * cs + v[1] * sn, center[2] + u[2] * cs + v[2] * sn]);
     }
+
     return pts;
+  }
+
+  /* ================= ЖИВЫЕ ПРОЦЕССЫ: декоративные частицы ================= */
+  /* Плавная точка на ломаной (Catmull-Rom): капли катятся по сосуду без изломов */
+  function flowPoint(pts, u, out) {
+    var n = pts.length - 1, f = Math.min(u, 0.9999) * n;
+    var i = Math.floor(f), t = f - i;
+    var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+    var t2 = t * t, t3 = t2 * t;
+    for (var k = 0; k < 3; k++) {
+      out[k] = 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t +
+        (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 +
+        (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3);
+    }
+    return out;
+  }
+
+  /* Частица-процесс: learnable/pickable/hotspots выключены — счётчик структур и карточки не задеты */
+  function flowPart(id, name, owner, path, opts) {
+    opts = opts || {};
+    var mb = new MB();
+    mb.add(P.sphere(opts.size || 0.07, 10, 7), C(opts.color || '#fff7ae'));
+    return {
+      id: id, name: name, glow: 1.6, learnable: false, pickable: false, hotspots: false,
+      flowOwner: owner, flowPath: path, flowSpeed: opts.speed || 0.25, flowPhase: opts.phase || 0,
+      explode: (opts.explode || [0, 0, 0]).slice(), position: [0, 0, 0], builder: mb
+    };
+  }
+
+  /* Общий шаг анимации потока: позиция по кривой, мягкое появление/растворение
+     на концах пути; частица остаётся видимой, пока видна «родная» часть
+     (изоляция и пресеты прячут её вместе с органом, а не оставляют висеть). */
+  function flowAnimate(rts, time) {
+    var vis = null;
+    for (var i = 0; i < rts.length; i++) {
+      var rt = rts[i], def = rt.def;
+      if (def.flowOwner) {
+        if (rt.visGoal < 1) {
+          if (!vis) { vis = {}; for (var v = 0; v < rts.length; v++) vis[rts[v].def.id] = rts[v].visGoal; }
+          if (vis[def.flowOwner] > 0.5) rt.visGoal = 1;
+        }
+        if (!def.flowPath) continue;
+      } else if (!def.flowPath) continue;
+      var u = ((time * def.flowSpeed + def.flowPhase) % 1 + 1) % 1;
+      flowPoint(def.flowPath, u, rt.pos);
+      var fade = Math.min(1, Math.min(u, 1 - u) / 0.14);
+      var k = 0.4 + 0.6 * fade * fade * (3 - 2 * fade);
+      rt.scale[0] = k; rt.scale[1] = k; rt.scale[2] = k;
+    }
   }
 
   /* ================= ЖИВОТНАЯ КЛЕТКА ================= */
@@ -209,10 +259,19 @@
       builder: b
     });
 
-    return {
-      parts: parts,
-      animate: function () {}
-    };
+    /* ---- живой транспорт: везикулы от ЭПС/Гольджи к мембране (декор) ---- */
+    var vesPaths = [
+      { owner: 'golgi', color: '#ffd166', path: [[1.05, -0.5, 0.65], [1.45, -0.35, 0.85], [1.8, 0.0, 1.0], [2.05, 0.4, 1.05]], size: 0.06, speed: 0.12, phase: 0 },
+      { owner: 'er', color: '#5eead4', path: [[-0.3, 0.45, 1.25], [-0.15, 0.85, 1.55], [0.25, 1.25, 1.85], [0.6, 1.5, 2.05]], size: 0.055, speed: 0.11, phase: 0.4 },
+      { owner: 'golgi', color: '#ffb85c', path: [[0.95, -0.7, 0.6], [1.3, -0.95, 0.9], [1.7, -1.05, 1.15], [2.0, -0.95, 1.35]], size: 0.05, speed: 0.13, phase: 0.7 }
+    ];
+    for (var vi = 0; vi < vesPaths.length; vi++) {
+      var vp = vesPaths[vi];
+      parts.push(flowPart('vesicle' + vi, 'Транспортный пузырёк', vp.owner, vp.path,
+        { color: vp.color, size: vp.size, speed: vp.speed, phase: vp.phase }));
+    }
+
+    return { parts: parts, animate: flowAnimate };
   }
 
   /* ================= ДНК ================= */
@@ -300,7 +359,20 @@
       });
     });
 
-    return { parts: parts, animate: function () {} };
+    /* ---- живая репликация: полимераза и локальный «пузырь» расплетания (декор) ---- */
+    var axisPts = [];
+    for (var fi = 0; fi < bp; fi++) axisPts.push([0, y0 + fi * rise, 0]);
+    var forkMB = new MB();
+    forkMB.add(P.sphere([0.5, 0.2, 0.5], 14, 10), C('#fff3b0'));
+    parts.push({
+      id: 'fork', name: 'Вилка репликации', glow: 1.2, opacity: 0.3, transparent: true,
+      learnable: false, pickable: false, hotspots: false, flowOwner: 'backbone',
+      flowPath: axisPts, flowSpeed: 0.09, flowPhase: 0, position: [0, 0, 0], builder: forkMB
+    });
+    parts.push(flowPart('polymerase', 'ДНК-полимераза', 'backbone', s1,
+      { color: '#fff7ae', size: 0.115, speed: 0.09, phase: 0 }));
+
+    return { parts: parts, animate: flowAnimate };
   }
 
   /* ================= БАКТЕРИЯ ================= */
@@ -951,7 +1023,18 @@
       builder: dnaB
     });
 
-    return { parts: parts, animate: function () {} };
+    /* ---- живой фотосинтез: падающие фотоны и всплывающие АТФ (декор) ---- */
+    for (var pf = 0; pf < 3; pf++) {
+      var st = stacks[pf * 2];
+      parts.push(flowPart('photon' + pf, 'Фотон', 'grana',
+        [[st.x + 0.34, 1.05, st.z + 0.26], [st.x + 0.16, 0.72, st.z + 0.1], [st.x, 0.34, st.z]],
+        { color: '#ffe45c', size: 0.05, speed: 0.3, phase: pf / 3 }));
+      parts.push(flowPart('atp' + pf, 'Молекула АТФ', 'grana',
+        [[st.x, 0.28, st.z], [st.x + 0.16, 0.62, st.z + 0.12], [st.x + 0.3, 0.98, st.z + 0.16]],
+        { color: '#4ff0c0', size: 0.048, speed: 0.26, phase: (pf / 3 + 0.5) % 1 }));
+    }
+
+    return { parts: parts, animate: flowAnimate };
   }
 
   /* ================= ЦВЕТОК ================= */
@@ -1528,7 +1611,8 @@
     /* ---- СОСУДЫ ---- */
     /* аорта — главная магистраль */
     b = new MB();
-    b.add(P.tube([[0.0, 0.85, 0.0], [0.0, 0.98, -0.04], [0.06, 0.78, -0.1], [0.04, 0.1, -0.12], [-0.02, -0.5, -0.1]], 0.055, 8, { caps: true }), C(artRed));
+    var bodyAortaPts = [[0.0, 0.85, 0.0], [0.0, 0.98, -0.04], [0.06, 0.78, -0.1], [0.04, 0.1, -0.12], [-0.02, -0.5, -0.1]];
+    b.add(P.tube(bodyAortaPts, 0.055, 8, { caps: true }), C(artRed));
     parts.push({
       id: 'aorta', name: 'Аорта', label: 'Аорта', tag: 'Главная магистраль', color: '#d92b4b',
       anchor: [0.25, 0.6, 0.1], explode: [0.55, 0.1, -0.75],
@@ -1540,7 +1624,8 @@
 
     /* сонные артерии — питание мозга */
     b = new MB();
-    b.add(P.tube([[0.0, 0.95, -0.03], [-0.02, 1.3, -0.04], [-0.03, 1.6, 0.0]], 0.035, 8, { caps: true }), C(artRed));
+    var bodyCarotidPts = [[0.0, 0.95, -0.03], [-0.02, 1.3, -0.04], [-0.03, 1.6, 0.0]];
+    b.add(P.tube(bodyCarotidPts, 0.035, 8, { caps: true }), C(artRed));
     parts.push({
       id: 'carotids', name: 'Сонные артерии', label: 'Сонные артерии', tag: 'Питание мозга', color: '#e04a5f',
       anchor: [-0.15, 1.35, 0.08], explode: [0.1, 1.0, 0.4],
@@ -1567,7 +1652,8 @@
 
     /* полые вены — возврат крови к сердцу */
     b = new MB();
-    b.add(P.tube([[0.14, 0.8, 0.02], [0.12, 0.98, 0.0], [0.1, 0.1, -0.05], [0.06, -0.5, -0.04]], 0.055, 8, { caps: true }), C(venBlu));
+    var bodyVeinPts = [[0.14, 0.8, 0.02], [0.12, 0.98, 0.0], [0.1, 0.1, -0.05], [0.06, -0.5, -0.04]];
+    b.add(P.tube(bodyVeinPts, 0.055, 8, { caps: true }), C(venBlu));
     b.add(P.tube([[0.12, 0.96, 0.0], [0.08, 1.3, 0.02], [0.06, 1.6, 0.04]], 0.035, 8, { caps: true }), C(venBlu));
     parts.push({
       id: 'venacava', name: 'Полые вены', label: 'Полые вены', tag: 'Возврат крови', color: '#4a63c8',
@@ -1593,15 +1679,34 @@
       builder: b
     });
 
+    /* ---- живой ток крови по крупным сосудам (декор) ---- */
+    var artDrop = '#ff7a86', venDrop = '#8fa2ff';
+    parts.push(flowPart('bodyflowAorta0', 'Ток крови — аорта', 'aorta', bodyAortaPts,
+      { color: artDrop, size: 0.07, speed: 0.14, phase: 0, explode: [0.55, 0.1, -0.75] }));
+    parts.push(flowPart('bodyflowAorta1', 'Ток крови — аорта', 'aorta', bodyAortaPts,
+      { color: artDrop, size: 0.07, speed: 0.14, phase: 0.5, explode: [0.55, 0.1, -0.75] }));
+    parts.push(flowPart('bodyflowCar0', 'Ток крови — сонная артерия', 'carotids', bodyCarotidPts,
+      { color: artDrop, size: 0.045, speed: 0.16, phase: 0.25, explode: [0.1, 1.0, 0.4] }));
+    parts.push(flowPart('bodyflowCar1', 'Ток крови — сонная артерия', 'carotids', bodyCarotidPts,
+      { color: artDrop, size: 0.045, speed: 0.16, phase: 0.7, explode: [0.1, 1.0, 0.4] }));
+    /* вена определена от сердца вниз — венозный поток идёт к сердцу, разворачиваем путь */
+    parts.push(flowPart('bodyflowVein0', 'Ток крови — полая вена', 'venacava', bodyVeinPts.slice().reverse(),
+      { color: venDrop, size: 0.07, speed: 0.13, phase: 0.1, explode: [0.6, 0.75, -0.6] }));
+    parts.push(flowPart('bodyflowVein1', 'Ток крови — полая вена', 'venacava', bodyVeinPts.slice().reverse(),
+      { color: venDrop, size: 0.07, speed: 0.13, phase: 0.6, explode: [0.6, 0.75, -0.6] }));
+
     return {
       parts: parts,
       animate: function (rts, time) {
+        flowAnimate(rts, time);
         /* лёгкое дыхание тела + деликатный пульс сердца и аорты */
         var c = (time * 1.15) % 1;
         var beat = Math.exp(-Math.pow((c - 0.1) / 0.085, 2)) + 0.55 * Math.exp(-Math.pow((c - 0.34) / 0.11, 2));
+        var breath = 0.5 - 0.5 * Math.cos(time * Math.PI * 2 / 4); /* вдох-выдох, цикл ~4 с */
         for (var i = 0; i < rts.length; i++) {
           var rt = rts[i], id = rt.def.id;
           if (id === 'heart') { var s = 1 + 0.03 * beat; rt.scale[0] = s; rt.scale[1] = s; rt.scale[2] = s; }
+          else if (id === 'lungs') { var l = 1 + 0.035 * breath; rt.scale[0] = l; rt.scale[1] = l; rt.scale[2] = l; }
         }
       }
     };
@@ -1788,9 +1893,12 @@
       return pts;
     }
     b = new MB();
-    b.add(P.tube(coronPath([-0.08, 0.28, 0.72], [0.28, -1.55, 0.4], 24, 0.74), 0.05, 7, { caps: true }), C('#ff4d4d'));
-    b.add(P.tube(coronPath([-0.16, 0.2, 0.7], [0.3, -1.4, 1.4], 24, 0.7), 0.04, 7, { caps: true }), C('#7a5fd0'));
-    b.add(P.tube(coronPath([-0.95, 0.18, 0.45], [0.1, 0.15, 0.7], 18, 0.5), 0.045, 7, { caps: true }), C('#ff4d4d'));
+    var coronA = coronPath([-0.08, 0.28, 0.72], [0.28, -1.55, 0.4], 24, 0.74);
+    var coronV = coronPath([-0.16, 0.2, 0.7], [0.3, -1.4, 1.4], 24, 0.7);
+    var coronB = coronPath([-0.95, 0.18, 0.45], [0.1, 0.15, 0.7], 18, 0.5);
+    b.add(P.tube(coronA, 0.05, 7, { caps: true }), C('#ff4d4d'));
+    b.add(P.tube(coronV, 0.04, 7, { caps: true }), C('#7a5fd0'));
+    b.add(P.tube(coronB, 0.045, 7, { caps: true }), C('#ff4d4d'));
     parts.push({
       id: 'coronary', name: 'Венечные сосуды', label: 'Коронарные сосуды', tag: 'Питание сердца', color: '#ff4d4d',
       anchor: [0.2, -0.8, 0.78], explode: [0.3, -0.3, 1.05],
@@ -1800,9 +1908,29 @@
       builder: b
     });
 
+    /* ---- живой ток крови по сосудам (декор): красные сгустки по артериям, синеватые по венам ---- */
+    var artDrop = '#ff7a86', venDrop = '#8fa2ff';
+    parts.push(flowPart('flowAorta0', 'Ток крови — аорта', 'aorta', aortaPts,
+      { color: artDrop, size: 0.25, speed: 0.16, phase: 0, explode: [0.35, 1.3, 0.1] }));
+    parts.push(flowPart('flowAorta1', 'Ток крови — аорта', 'aorta', aortaPts,
+      { color: artDrop, size: 0.25, speed: 0.16, phase: 0.5, explode: [0.35, 1.3, 0.1] }));
+    parts.push(flowPart('flowPulm0', 'Ток крови — лёгочная артерия', 'pulm', pulmPts,
+      { color: venDrop, size: 0.21, speed: 0.18, phase: 0.3, explode: [0.1, 1.2, 0.55] }));
+    parts.push(flowPart('flowPulm1', 'Ток крови — лёгочная артерия', 'pulm', pulmPts,
+      { color: venDrop, size: 0.21, speed: 0.18, phase: 0.75, explode: [0.1, 1.2, 0.55] }));
+    parts.push(flowPart('flowCorA0', 'Ток крови — коронарная артерия', 'coronary', coronA,
+      { color: artDrop, size: 0.062, speed: 0.3, phase: 0, explode: [0.3, -0.3, 1.05] }));
+    parts.push(flowPart('flowCorA1', 'Ток крови — коронарная артерия', 'coronary', coronA,
+      { color: artDrop, size: 0.062, speed: 0.3, phase: 0.5, explode: [0.3, -0.3, 1.05] }));
+    parts.push(flowPart('flowCorV0', 'Ток крови — коронарная вена', 'coronary', coronV,
+      { color: venDrop, size: 0.05, speed: 0.34, phase: 0.6, explode: [0.3, -0.3, 1.05] }));
+    parts.push(flowPart('flowCorB0', 'Ток крови — огибающая артерия', 'coronary', coronB,
+      { color: artDrop, size: 0.056, speed: 0.3, phase: 0.2, explode: [0.3, -0.3, 1.05] }));
+
     return {
       parts: parts,
       animate: function (rts, time) {
+        flowAnimate(rts, time);
         /* сердцебиение: два удара «люб-дуб» на цикл, деликатная амплитуда */
         var c = (time * 1.15) % 1;
         var beat = Math.exp(-Math.pow((c - 0.1) / 0.085, 2)) + 0.55 * Math.exp(-Math.pow((c - 0.34) / 0.11, 2));
@@ -1810,6 +1938,7 @@
         for (var i = 0; i < rts.length; i++) {
           var rt = rts[i], id = rt.def.id;
           if (id === 'pericardium' || id === 'aorta' || id === 'pulm' || id === 'coronary' || id === 'groove') continue;
+          if (rt.def.flowPath) continue; /* капли крови — свой масштаб (появление/растворение) */
           rt.scale[0] = s; rt.scale[1] = s; rt.scale[2] = s;
         }
         for (var j = 0; j < rts.length; j++) {
@@ -1922,7 +2051,20 @@
       builder: b
     });
 
-    return { parts: parts };
+    /* ---- живой свет: луч от роговицы к сетчатке и бегущие искорки (декор) ---- */
+    var beamMB = new MB();
+    beamMB.add(P.cylinder([0.05, 0, 1.75], [-0.05, 0, -0.85], 0.03, 0.024, 12, true), C('#fff3b0'));
+    parts.push({
+      id: 'lightbeam', name: 'Луч света', glow: 1.3, opacity: 0.4, transparent: true,
+      learnable: false, pickable: false, hotspots: false, flowOwner: 'retina', builder: beamMB
+    });
+    var rayPath = [[0.05, 0, 1.8], [0.03, 0.01, 0.7], [-0.01, 0, -0.3], [-0.05, 0, -0.85]];
+    for (var rk = 0; rk < 3; rk++) {
+      parts.push(flowPart('sparkle' + rk, 'Световая искра', 'retina', rayPath,
+        { color: '#fff9c4', size: 0.045, speed: 0.45 + rk * 0.06, phase: rk / 3 }));
+    }
+
+    return { parts: parts, animate: flowAnimate };
   }
 
   /* ================= СПИСОК МОДЕЛЕЙ ================= */
