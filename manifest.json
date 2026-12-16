@@ -1,0 +1,26 @@
+{
+  "name": "БиоЛаб — биология от нуля до профи",
+  "short_name": "БиоЛаб",
+  "description": "Курс биологии с 3D-моделями: клетка, ДНК, анатомия человека. Работает офлайн.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f4ee",
+  "theme_color": "#f6f4ee",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
