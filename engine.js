@@ -382,11 +382,14 @@
     'varying vec3 vNor; varying vec3 vCol; varying vec3 vWorld;',
     'uniform vec3 uCam; uniform float uHi; uniform float uDim; uniform float uOpacity; uniform float uGlow; uniform float uTime;',
     'uniform vec3 uHiColor;',
+    /* волна 3: uClipOn/uClipX — разрез по вертикальной плоскости (WebGL1: discard), uFlat — плоский цвет для каркасных линий */
+    'uniform float uClipOn; uniform float uClipX; uniform float uFlat;',
     /* трёхточечная схема: key (тёплый основной), fill (холодный заполняющий), rim (контровой в цвет части) */
     'vec3 keyDir = normalize(vec3(0.5, 0.9, 0.55));',
     'vec3 fillDir = normalize(vec3(-0.65, 0.1, 0.4));',
     'vec3 rimDir = normalize(vec3(-0.3, 0.25, -0.9));',
     'void main(){',
+    '  if (uClipOn > 0.5 && vWorld.x > uClipX) discard;',
     '  vec3 N = normalize(vNor);',
     '  vec3 V = normalize(uCam - vWorld);',
     '  float dKey = max(dot(N, keyDir), 0.0);',
@@ -406,17 +409,19 @@
     '  col += mix(base, uHiColor, 0.55) * uHi * pulse;',
     '  col += uHiColor * uHi * rim * 0.85;',
     '  col += base * uGlow;',
+    '  /* каркасный режим: линии — плоский цвет без полного освещения */',
+    '  col = mix(col, base * (0.72 + 0.5 * dKey), uFlat);',
     '  col *= uDim;',
     '  gl_FragColor = vec4(col, uOpacity);',
     '}'
   ].join('\n');
   var VS_PICK = [
-    'attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uVP;',
-    'void main(){ gl_Position = uVP * uModel * vec4(aPos, 1.0); }'
+    'attribute vec3 aPos; uniform mat4 uModel; uniform mat4 uVP; varying vec3 vWorld;',
+    'void main(){ vec4 wp = uModel * vec4(aPos, 1.0); vWorld = wp.xyz; gl_Position = uVP * wp; }'
   ].join('\n');
   var FS_PICK = [
-    'precision mediump float; uniform vec3 uId;',
-    'void main(){ gl_FragColor = vec4(uId, 1.0); }'
+    'precision mediump float; varying vec3 vWorld; uniform vec3 uId; uniform float uClipOn; uniform float uClipX;',
+    'void main(){ if (uClipOn > 0.5 && vWorld.x > uClipX) discard; gl_FragColor = vec4(uId, 1.0); }'
   ].join('\n');
 
   function compileShader(gl, type, src) {
@@ -478,11 +483,13 @@
       uModel: gl.getUniformLocation(pm, 'uModel'), uVP: gl.getUniformLocation(pm, 'uVP'), uNM: gl.getUniformLocation(pm, 'uNM'),
       uCam: gl.getUniformLocation(pm, 'uCam'), uHi: gl.getUniformLocation(pm, 'uHi'), uDim: gl.getUniformLocation(pm, 'uDim'),
       uHiColor: gl.getUniformLocation(pm, 'uHiColor'),
-      uOpacity: gl.getUniformLocation(pm, 'uOpacity'), uGlow: gl.getUniformLocation(pm, 'uGlow'), uTime: gl.getUniformLocation(pm, 'uTime')
+      uOpacity: gl.getUniformLocation(pm, 'uOpacity'), uGlow: gl.getUniformLocation(pm, 'uGlow'), uTime: gl.getUniformLocation(pm, 'uTime'),
+      uClipOn: gl.getUniformLocation(pm, 'uClipOn'), uClipX: gl.getUniformLocation(pm, 'uClipX'), uFlat: gl.getUniformLocation(pm, 'uFlat')
     } : null;
     this.pPick = pp ? {
       prog: pp, aPos: gl.getAttribLocation(pp, 'aPos'), uModel: gl.getUniformLocation(pp, 'uModel'),
-      uVP: gl.getUniformLocation(pp, 'uVP'), uId: gl.getUniformLocation(pp, 'uId')
+      uVP: gl.getUniformLocation(pp, 'uVP'), uId: gl.getUniformLocation(pp, 'uId'),
+      uClipOn: gl.getUniformLocation(pp, 'uClipOn'), uClipX: gl.getUniformLocation(pp, 'uClipX')
     } : null;
     if (!this.pMain || !this.pPick) { if (opts.onError) opts.onError('Не удалось запустить WebGL'); return; }
 
@@ -493,6 +500,14 @@
     this.time = 0; this.last = 0; this.raf = null;
     this.explode = 0; this.explodeGoal = 0;
     this.autoRotate = true; this.dragging = false;
+    /* волна 3: скорость/пауза, инерция и двойной тап, каркас, разрез, подсветка наведением */
+    this.speed = 1; this.paused = false;
+    this.idleAmt = 0; this.lastInteract = performance.now();
+    this.spinVel = 0; this._dragVel = 0; this._lastMoveT = 0;
+    this._lastTap = 0; this._lastTapX = 0; this._lastTapY = 0;
+    this.wireframe = false;
+    this.clipOn = 0; this.clipX = 0; this.clipRange = [0, 0];
+    this.hoverIndex = -1; this.hoverAlpha = 0; this._hoverT = 0;
     this.fov = 38 * PI / 180;
     this.view = { yaw: 0, pitch: 0.2, zoom: 1 };
     this.goal = { yaw: 0, pitch: 0.2, zoom: 1 };
@@ -524,6 +539,14 @@
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       try { c.setPointerCapture(e.pointerId); } catch (err) {}
       self.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      self._touch();
+      self.hoverIndex = -1;
+      /* три пальца — сброс вида (п.61) */
+      if (self.pointers.size === 3) {
+        self.resetView();
+        self.gesture = { type: 'drag', moved: 99, startT: 0 };
+        return;
+      }
       if (self.pointers.size === 1) {
         self.gesture = { type: 'drag', x: e.clientX, y: e.clientY, moved: 0, startT: performance.now() };
         self.dragging = true;
@@ -532,7 +555,12 @@
       }
     });
     c.addEventListener('pointermove', function (e) {
-      var p = self.pointers.get(e.pointerId); if (!p) return;
+      var p = self.pointers.get(e.pointerId);
+      if (!p) {
+        /* курсор без кнопки — мягкая подсветка части под ним (п.55) */
+        if (e.pointerType === 'mouse' && !self.dragging) self._hoverMove(e);
+        return;
+      }
       var dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
       if (self.gesture && self.gesture.type === 'pinch' && self.pointers.size >= 2) {
@@ -553,6 +581,13 @@
         self.goal.pitch += dy * 0.006;
         self.goal.pitch = Math.max(-1.15, Math.min(1.15, self.goal.pitch));
         self.gesture.moved += Math.abs(dx) + Math.abs(dy);
+        /* скорость перетаскивания — для инерции после отпускания (п.59) */
+        var nowT = e.timeStamp || performance.now();
+        if (self._lastMoveT && nowT - self._lastMoveT > 2) {
+          var inst = (-dx * 0.008) / (nowT - self._lastMoveT) * 16.7;
+          self._dragVel = self._dragVel * 0.35 + inst * 0.65;
+        }
+        self._lastMoveT = nowT;
       }
     });
     function end(e) {
@@ -561,9 +596,22 @@
       if (self.pointers.size === 0) {
         var g = self.gesture;
         self.gesture = null; self.dragging = false;
+        /* инерция: после заметного перетаскивания вращение затухает (п.59) */
+        self.spinVel = (g && g.type === 'drag' && g.moved >= 9)
+          ? Math.max(-0.3, Math.min(0.3, self._dragVel || 0)) : 0;
+        self._dragVel = 0; self._lastMoveT = 0;
         if (g && g.type === 'drag' && g.moved < 9 && performance.now() - g.startT < 700) {
           var rect = c.getBoundingClientRect();
-          self.pickAt(e.clientX - rect.left, e.clientY - rect.top);
+          var tx = e.clientX - rect.left, ty = e.clientY - rect.top;
+          var nowMs = performance.now();
+          /* двойной тап — зум к точке, без выбора части (п.60) */
+          if (self._lastTap && nowMs - self._lastTap < 320 && Math.hypot(tx - self._lastTapX, ty - self._lastTapY) < 32) {
+            self._lastTap = 0;
+            self.zoomAt(tx, ty, 1 / 1.6);
+          } else {
+            self._lastTap = nowMs; self._lastTapX = tx; self._lastTapY = ty;
+            self.pickAt(tx, ty);
+          }
         }
       } else if (self.pointers.size === 1) {
         var rem = self.pointers.values().next().value;
@@ -574,11 +622,25 @@
     c.addEventListener('pointercancel', end);
     c.addEventListener('wheel', function (e) {
       e.preventDefault();
+      self._touch();
       /* pivot-зум колесом: точка под курсором остаётся на месте */
       var rect = c.getBoundingClientRect();
       self.zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.exp(e.deltaY * 0.0012));
     }, { passive: false });
     c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    c.addEventListener('pointerleave', function () { self.hoverIndex = -1; });
+  };
+
+  /* отметка взаимодействия: сбрасывает таймер автовращения (п.43) */
+  Renderer.prototype._touch = function () { this.lastInteract = performance.now(); };
+
+  /* подсветка наведения — не чаще раза в 120мс, только мышь (п.55) */
+  Renderer.prototype._hoverMove = function (e) {
+    var now = performance.now();
+    if (now - this._hoverT < 120) return;
+    this._hoverT = now;
+    var rect = this.canvas.getBoundingClientRect();
+    this.pickAt(e.clientX - rect.left, e.clientY - rect.top, true);
   };
 
   Renderer.prototype._pinchDist = function () {
@@ -682,6 +744,7 @@
       var b = this.parts[i].buf;
       if (!b) continue;
       gl.deleteBuffer(b.pos); gl.deleteBuffer(b.nor); gl.deleteBuffer(b.col); gl.deleteBuffer(b.idx);
+      if (b.edges) gl.deleteBuffer(b.edges);
     }
     this.parts = [];
   };
@@ -717,6 +780,18 @@
     this.goal.yaw = this.defGoal.yaw; this.goal.pitch = this.defGoal.pitch; this.goal.zoom = this.defGoal.zoom;
     this.view.yaw = this.defGoal.yaw; this.view.pitch = this.defGoal.pitch; this.view.zoom = this.defGoal.zoom;
     this.explode = 0; this.explodeGoal = 0;
+    /* диапазон по X для разреза (п.47) + сброс временных состояний наведения/инерции */
+    var minX = Infinity, maxX = -Infinity, vk, bp;
+    for (vk = 0; vk < partDefs.length; vk++) {
+      bp = partDefs[vk].builder && partDefs[vk].builder.pos;
+      if (!bp) continue;
+      for (var pk = 0; pk < bp.length; pk += 9) {
+        if (bp[pk] < minX) minX = bp[pk];
+        if (bp[pk] > maxX) maxX = bp[pk];
+      }
+    }
+    this.clipRange = minX < maxX ? [minX, maxX] : [0, 0];
+    this.clipOn = 0; this.hoverIndex = -1; this.hoverAlpha = 0; this.spinVel = 0;
     this._visDirty = true;
     this.selected = -1;
     this.updateBaseDist();
@@ -864,14 +939,59 @@
   Renderer.prototype.zoomBy = function (factor) { this.goal.zoom = Math.max(0.32, Math.min(2.4, this.goal.zoom * factor)); };
   Renderer.prototype.resetView = function () {
     var g = this.defGoal, yaw = g.yaw;
+    this.spinVel = 0;
     while (yaw - this.view.yaw > PI) yaw -= 2 * PI;
     while (yaw - this.view.yaw < -PI) yaw += 2 * PI;
     this.goal.yaw = yaw; this.goal.pitch = g.pitch; this.goal.zoom = g.zoom;
     this.goalTarget = this.homeTarget.slice();
   };
 
+  /* ---------- волна 3: пресеты ракурса, скриншот, пауза/скорость/шаг, каркас, разрез ---------- */
+  /* плавный перелёт камеры (п.41): голы по кратчайшей дуге, ease — штатная экспонента updateCamera */
+  Renderer.prototype.flyTo = function (opts) {
+    opts = opts || {};
+    var d = this.defGoal;
+    var yaw = opts.yaw !== undefined ? opts.yaw : d.yaw;
+    while (yaw - this.view.yaw > PI) yaw -= 2 * PI;
+    while (yaw - this.view.yaw < -PI) yaw += 2 * PI;
+    this.goal.yaw = yaw;
+    this.goal.pitch = Math.max(-1.15, Math.min(1.15, opts.pitch !== undefined ? opts.pitch : d.pitch));
+    this.goal.zoom = Math.max(0.32, Math.min(2.4, opts.zoom !== undefined ? opts.zoom : d.zoom));
+    if (opts.target) this.goalTarget = opts.target.slice();
+    else this.goalTarget = this.homeTarget.slice();
+    this.spinVel = 0;
+    this._touch();
+  };
+  /* скриншот кадра (п.44): принудительный рендер перед снятием — буфер не затирается */
+  Renderer.prototype.snapshot = function (cb) {
+    if (!this.gl || !this.model) { cb(null); return; }
+    this.updateCamera(0);
+    this.updateMatrices();
+    this.render();
+    this.canvas.toBlob(cb, 'image/png');
+  };
+  Renderer.prototype.setSpeed = function (v) { this.speed = Math.max(0.1, Math.min(4, v || 1)); };
+  Renderer.prototype.setPaused = function (v) { this.paused = !!v; };
+  /* шаг по времени анимации (п.53) — при паузе */
+  Renderer.prototype.stepTime = function (sec) { this.time += sec; };
+  Renderer.prototype.setWireframe = function (v) { this.wireframe = !!v; };
+  /* разрез по вертикальной плоскости (п.47): t 0..1, 0 — выкл */
+  Renderer.prototype.setClip = function (t01) {
+    if (!t01 || t01 <= 0 || this.clipRange[1] - this.clipRange[0] < 1e-6) { this.clipOn = 0; return; }
+    this.clipOn = 1;
+    this.clipX = this.clipRange[0] + t01 * (this.clipRange[1] - this.clipRange[0]);
+  };
+
   Renderer.prototype.updateCamera = function (dt) {
-    if (this.autoRotate && !this.dragging && this.pointers.size === 0) this.goal.yaw += dt * 0.22;
+    /* автовращение по бездействию (п.43): после 8с покоя — плавный разгон, касание — затухание ~1с */
+    var idleGoal = (this.autoRotate && !this.dragging && this.pointers.size === 0 && performance.now() - this.lastInteract > 8000) ? 1 : 0;
+    this.idleAmt += (idleGoal - this.idleAmt) * (1 - Math.exp(-dt));
+    if (this.idleAmt > 0.004) this.goal.yaw += dt * 0.22 * this.idleAmt;
+    /* инерция после отпускания (п.59): затухание ~0.95 за кадр (60fps) */
+    if (!this.dragging && Math.abs(this.spinVel) > 1e-4) {
+      this.goal.yaw += this.spinVel;
+      this.spinVel *= Math.pow(0.95, dt * 60);
+    }
     var k = 1 - Math.exp(-dt * 9);
     this.view.yaw += (this.goal.yaw - this.view.yaw) * k;
     this.view.pitch += (this.goal.pitch - this.view.pitch) * k;
@@ -931,7 +1051,9 @@
       self.raf = requestAnimationFrame(tick);
       var dt = Math.min((now - self.last) / 1000, 0.05);
       if (dt < 0) dt = 0;
-      self.last = now; self.time += dt;
+      self.last = now;
+      /* пауза (п.52) и множитель скорости (п.51): камера живёт, время анимаций — нет */
+      if (!self.paused) self.time += dt * (self.speed || 1);
       if (!self.model) return;
       self.updateCamera(dt);
       if (self.model.animate) self.model.animate(self.parts, self.time, self.explode);
@@ -944,6 +1066,8 @@
         var frt = self.parts[fi];
         frt.visAlpha += (frt.visGoal - frt.visAlpha) * fadeK;
       }
+      /* мягкое затухание подсветки наведения (п.55) */
+      self.hoverAlpha += ((self.hoverIndex >= 0 ? 1 : 0) - self.hoverAlpha) * (1 - Math.exp(-dt * 8));
       self.updateMatrices();
       self.render();
     }
@@ -983,6 +1107,7 @@
     gl.uniformMatrix4fv(p.uVP, false, this.vp);
     gl.uniform3f(p.uCam, this.eye[0], this.eye[1], this.eye[2]);
     gl.uniform1f(p.uTime, this.time);
+    gl.uniform1f(p.uClipOn, this.clipOn); gl.uniform1f(p.uClipX, this.clipX); gl.uniform1f(p.uFlat, 0);
 
     var i, rt;
     var blend = [];
@@ -1002,7 +1127,56 @@
     gl.depthMask(true); gl.disable(gl.BLEND);
     gl.disableVertexAttribArray(p.aNor); gl.disableVertexAttribArray(p.aCol);
 
+    /* каркасный проход (п.46): линии рёбер поверх призрачной заливки */
+    if (this.wireframe) this._drawWireframe();
+
     this._updateLabels();
+  };
+
+  /* линии рёбер: уникальные рёбра треугольников, лениво при первом включении каркаса */
+  Renderer.prototype._buildEdgeBuffer = function (rt) {
+    var gl = this.gl;
+    var src = rt.def && rt.def.builder && rt.def.builder.idx;
+    if (!src || !src.length) { rt.buf.edges = null; return; }
+    var seen = new Set(), out = [], i, k;
+    for (i = 0; i < src.length; i += 3) {
+      var a = src[i], b = src[i + 1], c = src[i + 2];
+      k = a < b ? a * 33554432 + b : b * 33554432 + a;
+      if (!seen.has(k)) { seen.add(k); out.push(a, b); }
+      k = b < c ? b * 33554432 + c : c * 33554432 + b;
+      if (!seen.has(k)) { seen.add(k); out.push(b, c); }
+      k = c < a ? c * 33554432 + a : a * 33554432 + c;
+      if (!seen.has(k)) { seen.add(k); out.push(c, a); }
+    }
+    var maxI = 0;
+    for (i = 0; i < out.length; i++) if (out[i] > maxI) maxI = out[i];
+    var o = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, maxI > 65535 ? new Uint32Array(out) : new Uint16Array(out), gl.STATIC_DRAW);
+    rt.buf.edges = o; rt.buf.edgeCount = out.length;
+  };
+
+  Renderer.prototype._drawWireframe = function () {
+    var gl = this.gl, p = this.pMain;
+    gl.uniform1f(p.uFlat, 1);
+    gl.uniform1f(p.uDim, 1);
+    /* линии лежат на своих треугольниках: без LEQUAL они отбрасываются по глубине */
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    for (var i = 0; i < this.parts.length; i++) {
+      var rt = this.parts[i];
+      if (rt.visAlpha <= 0.01) continue;
+      if (rt.buf.edges === undefined) this._buildEdgeBuffer(rt);
+      if (!rt.buf.edges) continue;
+      gl.uniform1f(p.uOpacity, Math.min(1, rt.opacity * rt.visAlpha + 0.1));
+      this._bindPart(rt, false);
+      /* рисуем именно по буферу рёбер — _bindPart привязывает треугольные индексы */
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rt.buf.edges);
+      gl.drawElements(gl.LINES, rt.buf.edgeCount, rt.buf.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+    }
+    gl.uniform1f(p.uFlat, 0);
+    gl.disable(gl.BLEND);
+    gl.depthFunc(gl.LESS);
   };
 
   Renderer.prototype._drawPart = function (rt, transparent) {
@@ -1014,6 +1188,10 @@
     else if (this.selected === -1) { hi = 0; dim = 1; }
     else if (this.selected === rt.index) { hi = 0.62; dim = 1; }
     else { hi = 0; dim = 0.5; }
+    /* в каркасе заливка — призрачная, линии — главный слой */
+    if (this.wireframe) dim = Math.min(dim, 0.3);
+    /* подсветка наведения (п.55): мягкий подъём яркости с затуханием */
+    if (this.hoverAlpha > 0.02 && rt.index === this.hoverIndex) hi = Math.max(hi, 0.3 * this.hoverAlpha);
     /* подсветка — цветом самой части, не белым */
     var hc = C(def.color || '#7cf29b');
     gl.uniform3f(p.uHiColor, hc[0], hc[1], hc[2]);
@@ -1054,7 +1232,7 @@
     gl.drawElements(gl.TRIANGLES, rt.buf.count, rt.buf.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
   };
 
-  Renderer.prototype.pickAt = function (cssX, cssY) {
+  Renderer.prototype.pickAt = function (cssX, cssY, silent) {
     var gl = this.gl, p = this.pPick;
     if (!gl || !p || !this.model) return;
     this.resize();
@@ -1068,6 +1246,7 @@
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(p.prog);
     gl.uniformMatrix4fv(p.uVP, false, this.vp);
+    gl.uniform1f(p.uClipOn, this.clipOn); gl.uniform1f(p.uClipX, this.clipX);
     var pMain = this.pMain;
     gl.disableVertexAttribArray(pMain.aNor); gl.disableVertexAttribArray(pMain.aCol);
     var i, rt;
@@ -1091,6 +1270,8 @@
     gl.disableVertexAttribArray(p.aPos);
     var id = buf[0] + (buf[1] << 8) + (buf[2] << 16);
     var idx = id - 1;
+    /* silent — только подсветка наведения, без выбора части */
+    if (silent) { this.hoverIndex = (idx >= 0 && idx < this.parts.length) ? idx : -1; return; }
     if (idx >= 0 && idx < this.parts.length) this.select(idx, true);
     else this.select(-1, true);
   };

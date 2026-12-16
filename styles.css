@@ -1943,3 +1943,112 @@ mark {
   .to-top { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 }
 
+
+/* ============ ВОЛНА 3: 3D-ЛАБОРАТОРИЯ (пункты 41–64) ============ */
+
+/* фоны сцены (п.50): токены обеих тем, канвас прозрачный */
+:root {
+  --stage-bg-sky: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(42, 54, 72, .10) 100%), linear-gradient(180deg, #eaf3ff 0%, #f4f8ff 46%, #e3edfb 100%);
+  --stage-bg-rose: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(224, 54, 95, .08) 100%), linear-gradient(180deg, #ffeff3 0%, #fff7f9 46%, #f8e9ef 100%);
+  --stage-bg-graphite: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, .16) 100%), linear-gradient(180deg, #eceef1 0%, #f2f3f5 46%, #e2e5e9 100%);
+}
+[data-theme="dark"] {
+  --stage-bg-sky: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, .42) 100%), linear-gradient(180deg, #12233f 0%, #0e1b31 46%, #0a1424 100%);
+  --stage-bg-rose: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, .40) 100%), linear-gradient(180deg, #2a1220 0%, #22101a 46%, #170b11 100%);
+  --stage-bg-graphite: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, .45) 100%), linear-gradient(180deg, #1b1d22 0%, #17181c 46%, #101114 100%);
+}
+.canvas-wrap.bg-sky { background: var(--stage-bg-sky); }
+.canvas-wrap.bg-rose { background: var(--stage-bg-rose); }
+.canvas-wrap.bg-graphite { background: var(--stage-bg-graphite); }
+
+/* контактная тень под моделью (п.48–49): мягкий радиальный градиент, без WebGL-теней */
+.stage-shadow {
+  position: absolute; left: 50%; bottom: 5.5%; width: min(62%, 480px); height: 12%;
+  transform: translateX(-50%); z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .07) 45%, transparent 72%);
+  filter: blur(4px);
+  transition: opacity var(--t) var(--ease);
+}
+[data-theme="dark"] .stage-shadow {
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, .2) 45%, transparent 72%);
+}
+.canvas-wrap.is-fading .stage-shadow { opacity: 0; }
+
+/* панель настроек сцены: фон, скорость, пауза/шаги, разрез */
+.stage-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-bottom: 3px; }
+.extra-label { font-size: var(--fs-12); font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.bg-chips, .speed-row, .time-row, .clip-row { display: inline-flex; align-items: center; gap: 7px; }
+.bg-chip {
+  padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line);
+  background: rgba(var(--ink-rgb), .03); color: var(--muted);
+  font-size: var(--fs-12); font-weight: 600; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.bg-chip:hover { color: var(--ink); }
+.bg-chip.is-on { color: var(--accent-deep); border-color: rgba(122, 165, 248, .45); background: rgba(122, 165, 248, .12); }
+.speed-row input[type="range"], .clip-row input[type="range"] {
+  flex: 0 1 130px; min-width: 70px; height: 5px; border-radius: var(--r-xl); outline: none; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: linear-gradient(90deg, var(--mint) var(--fill, 50%), rgba(var(--ink-rgb), .09) var(--fill, 50%));
+}
+.speed-row input[type="range"]::-webkit-slider-thumb,
+.clip-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--ink); border: 3px solid #4a72d9; cursor: pointer;
+}
+.speed-row input[type="range"]::-moz-range-thumb,
+.clip-row input[type="range"]::-moz-range-thumb {
+  width: 13px; height: 13px; border-radius: 50%; background: var(--ink); border: 3px solid #4a72d9; cursor: pointer;
+}
+.speed-val, .clip-val { min-width: 40px; font-size: var(--fs-12); font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+.clip-val { min-width: 34px; }
+
+/* легенда цветов (п.54): точки в цвет частей, клик = тот же пресет-фильтр */
+.stage-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.legend-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: rgba(var(--ink-rgb), .03); color: var(--text-2);
+  font-size: var(--fs-12); font-weight: 600; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.legend-chip:hover { color: var(--ink); border-color: rgba(74, 114, 217, .5); }
+.legend-chip.is-on { color: var(--accent-deep); border-color: rgba(122, 165, 248, .45); background: rgba(122, 165, 248, .12); }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--mint)); flex: none; }
+
+/* сравнение двух моделей (п.56): вторая сцена под основной */
+.compare-pane { border-top: 1px solid var(--line); background: rgba(var(--surface-rgb), .5); }
+.compare-head { display: flex; align-items: center; gap: 10px; padding: 10px 18px; font-size: var(--fs-12); }
+.compare-title { font-weight: 700; color: var(--text-2); white-space: nowrap; }
+.compare-select {
+  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: var(--surface-solid); color: var(--text);
+  font-size: var(--fs-12); font-weight: 600; cursor: pointer;
+}
+.compare-close {
+  width: 30px; height: 30px; border-radius: var(--r-sm); flex: none;
+  border: 1px solid var(--line); background: rgba(var(--ink-rgb), .03); color: var(--muted); cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.compare-close:hover { color: var(--ink); background: rgba(var(--ink-rgb), .06); }
+.compare-canvas-wrap { position: relative; height: clamp(280px, 42vh, 420px); background: var(--stage-grad); }
+#compareCanvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+#compareCanvas:active { cursor: grabbing; }
+
+/* скрытый FPS-бейдж (п.64) */
+#fpsBadge {
+  position: fixed; right: 12px; bottom: 12px; z-index: 300;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(var(--surface-rgb), .92); border: 1px solid var(--line);
+  color: var(--text-2); font-size: var(--fs-12); font-weight: 700; font-variant-numeric: tabular-nums;
+  pointer-events: none; box-shadow: var(--shadow-sm);
+}
+
+/* мобильная лаборатория: панель настроек не распирает карточку */
+@media (max-width: 980px) {
+  .stage-extra { gap: 8px 12px; }
+  .speed-row input[type="range"], .clip-row input[type="range"] { flex-basis: 100px; }
+  .time-row .tool-btn span { display: none; }
+  .time-row .tool-btn { padding: 8px 10px; }
+  .compare-canvas-wrap { height: 300px; }
+}

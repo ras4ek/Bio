@@ -363,6 +363,52 @@
     t.addEventListener('pointercancel', function () { startY = null; });
   }
 
+  /* ---------- звук процессов (п.63): чистые осцилляторы, без аудиофайлов, по умолчанию выкл ---------- */
+  var labPrefs = { bg: 'sky', speed: 1, sound: false };
+  function loadLabPrefs() {
+    try {
+      var d = JSON.parse(localStorage.getItem('biolab.lab3.v1') || '{}');
+      if (d && typeof d === 'object') {
+        if (d.bg === 'sky' || d.bg === 'rose' || d.bg === 'graphite') labPrefs.bg = d.bg;
+        if (d.speed >= 0.25 && d.speed <= 2) labPrefs.speed = d.speed;
+        labPrefs.sound = !!d.sound;
+      }
+    } catch (e) {}
+  }
+  function saveLabPrefs() {
+    try { localStorage.setItem('biolab.lab3.v1', JSON.stringify(labPrefs)); } catch (e) {}
+  }
+  function audioCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!sndCtx) { try { sndCtx = new AC(); } catch (e) { return null; } }
+    if (sndCtx.state === 'suspended') { try { sndCtx.resume(); } catch (e) {} }
+    return sndCtx;
+  }
+  var sndCtx = null;
+  function playTone(freq, dur, vol, delay) {
+    if (!labPrefs.sound) return;
+    var ac = audioCtx(); if (!ac) return;
+    var t0 = ac.currentTime + (delay || 0);
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  /* тихий «тук-тук» сердца в ритме биения модели (цикл 1/1.15 с — из animate тела/сердца) */
+  (function heartLoop() {
+    var r = window.__bioRenderer;
+    var playing = labPrefs.sound && r && r.gl && state.modelId === 'heart' && !r.paused;
+    if (playing) {
+      playTone(72, 0.12, 0.05, 0);
+      playTone(58, 0.14, 0.04, 0.22);
+      setTimeout(heartLoop, 870);
+    } else setTimeout(heartLoop, 400);
+  })();
+
   /* ---------- обновление прогресса ---------- */
   function updateProgressUI() {
     var done = learnedCount();
@@ -596,7 +642,7 @@
     renderFilterChips();
   }
 
-  /* ---------- пресеты-фильтры над канвасом (только для тела человека) ---------- */
+  /* ---------- пресеты-фильтров над канвасом (только для тела человека) ---------- */
   /* группы собраны по реальным id частей из anatomy.js (SPEC), ничего выдуманного */
   var ANATOMY_FILTERS = [
     { id: 'all', name: 'Всё', ids: null },
@@ -621,16 +667,54 @@
     /* пресеты имеют смысл только у полной модели тела из GLB */
     var isBody = state.modelId === 'body';
     host.hidden = !isBody;
-    if (!isBody) { host.innerHTML = ''; return; }
+    if (!isBody) { host.innerHTML = ''; renderFilterLegend(); return; }
     host.innerHTML = ANATOMY_FILTERS.map(function (f) {
       var active = f.id === 'all' ? (state.preset === 'all' && state.isolateId === null) : (state.isolateId === null && state.preset === f.id);
       return '<button type="button" class="filter-chip' + (active ? ' is-on' : '') + '" data-filter="' + f.id + '">' + esc(f.name) + '</button>';
     }).join('');
+    renderFilterLegend();
+  }
+
+  /* ---------- легенда цветов (п.54): те же группы, что и чипы, точка — цвет первой части группы ---------- */
+  function renderFilterLegend() {
+    var legend = $('filterLegend');
+    if (!legend) return;
+    var isBody = state.modelId === 'body';
+    legend.hidden = !isBody;
+    if (!isBody) { legend.innerHTML = ''; return; }
+    var allParts = builtById[state.modelId] ? builtById[state.modelId].parts : [];
+    legend.innerHTML = ANATOMY_FILTERS.map(function (f) {
+      var color = '#7cf29b';
+      for (var i = 0; i < allParts.length; i++) {
+        if ((f.id === 'all' || (f.ids && f.ids.indexOf(allParts[i].id) >= 0)) && allParts[i].color) { color = allParts[i].color; break; }
+      }
+      var active = f.id === 'all' ? (state.preset === 'all' && state.isolateId === null) : (state.isolateId === null && state.preset === f.id);
+      return '<button type="button" class="legend-chip' + (active ? ' is-on' : '') + '" data-filter="' + f.id + '" style="--c:' + color + '"><span class="legend-dot"></span>' + esc(f.name) + '</button>';
+    }).join('');
+  }
+
+  /* применить пресет-фильтр (общий для чипов над канвасом и легенды) */
+  function applyFilterPreset(fid) {
+    var r = window.__bioRenderer;
+    if (!r || !r.gl) return;
+    state.isolateId = null;
+    state.preset = fid;
+    for (var i = 0; i < ANATOMY_FILTERS.length; i++) {
+      if (ANATOMY_FILTERS[i].id === fid) {
+        if (ANATOMY_FILTERS[i].ids) r.showOnlyPartIds(ANATOMY_FILTERS[i].ids);
+        else r.showAllParts();
+        break;
+      }
+    }
+    renderFilterChips();
   }
 
   /* ---------- выбор структуры ---------- */
   function onSelect(part, index) {
     if (part && part.learnable !== false) {
+      /* вибро-отклик при выборе части (п.62) + мягкий бип, если звук включён */
+      if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+      playTone(720, 0.09, 0.045);
       state.selectedId = part.id;
       state.selectedIdx = (typeof index === 'number') ? index : -1;
       var key = state.modelId + ':' + part.id;
@@ -694,6 +778,10 @@
     state.modelId = id; state.selectedId = null; state.selectedIdx = -1;
     state.isolateId = null; state.preset = 'all';
     renderFilterChips();
+    /* разрез сбрасывается при смене модели (диапазон X у каждой свой) */
+    var clipEl = $('clipRange'), clipV = $('clipVal');
+    if (clipEl) { clipEl.value = 0; clipEl.style.setProperty('--fill', '0%'); }
+    if (clipV) clipV.textContent = 'выкл';
     var renderer = window.__bioRenderer;
     var wrap = $('canvasWrap');
     if (renderer && renderer.gl) {
@@ -891,6 +979,7 @@
       if (renderer && renderer.gl) {
         renderer.setModel(currentModel(), builtById[state.modelId].parts);
         renderer.setAutoRotate(state.autoRotate);
+        applyLabPrefs();
         applyLabelsMode();
       } else {
         GL_ERR();
@@ -985,6 +1074,218 @@
       document.addEventListener('webkitfullscreenchange', syncFullscreen);
     }
 
+    /* ---------- волна 3: инструменты лаборатории (пункты 41–64) ---------- */
+    function applyLabPrefs() {
+      applyBg();
+      applySpeed();
+      applySound();
+      if (renderer && renderer.gl) renderer.setSpeed(labPrefs.speed);
+    }
+
+    /* пресеты ракурса (п.41): от «домашнего» кадра модели */
+    function flyPreset(name) {
+      var r = window.__bioRenderer;
+      if (!r || !r.gl) return;
+      var d = r.defGoal;
+      if (name === 'front') r.flyTo({ yaw: d.yaw, pitch: 0.05, zoom: d.zoom });
+      else if (name === 'top') r.flyTo({ yaw: d.yaw, pitch: 1.05, zoom: d.zoom });
+      else r.flyTo({ yaw: d.yaw + Math.PI / 2, pitch: d.pitch, zoom: d.zoom });
+    }
+    $('btnViewFront').addEventListener('click', function () { flyPreset('front'); });
+    $('btnViewTop').addEventListener('click', function () { flyPreset('top'); });
+    $('btnViewSide').addEventListener('click', function () { flyPreset('side'); });
+
+    /* скриншот (п.44) */
+    function downloadBlob(blob, name) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    }
+    $('btnShot').addEventListener('click', function () {
+      var r = window.__bioRenderer;
+      if (!r || !r.gl) return;
+      r.snapshot(function (blob) {
+        if (!blob) { showToast('Не удалось снять скриншот', 'error'); return; }
+        downloadBlob(blob, 'biolab-' + state.modelId + '.png');
+        showToast('Скриншот сохранён', 'success');
+      });
+    });
+
+    /* запись WebM (п.45): MediaRecorder от captureStream, до 8с или до повторного клика */
+    var recBtn = $('btnRecord'), recorder = null, recChunks = [], recTimer = null;
+    (function () {
+      try {
+        var testCanvas = document.createElement('canvas');
+        var ok = window.MediaRecorder && testCanvas.captureStream &&
+          (MediaRecorder.isTypeSupported('video/webm;codecs=vp9') || MediaRecorder.isTypeSupported('video/webm;codecs=vp8') || MediaRecorder.isTypeSupported('video/webm'));
+        if (ok) recBtn.hidden = false;
+      } catch (e) { /* без записи — кнопка остаётся скрытой */ }
+    })();
+    recBtn.addEventListener('click', function () {
+      var r = window.__bioRenderer;
+      if (!r || !r.gl) return;
+      if (recorder) { recorder.stop(); return; }
+      var stream = r.canvas.captureStream(30);
+      var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].filter(function (m) { return MediaRecorder.isTypeSupported(m); })[0];
+      try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+      catch (err) { recorder = null; showToast('Запись видео недоступна в этом браузере', 'error'); return; }
+      recChunks = [];
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+      recorder.onstop = function () {
+        clearTimeout(recTimer);
+        recBtn.classList.remove('is-on');
+        var sp = recBtn.querySelector('span'); if (sp) sp.textContent = 'Видео';
+        var blob = new Blob(recChunks, { type: 'video/webm' }); recChunks = [];
+        var st = recorder.stream;
+        recorder = null;
+        if (st) st.getTracks().forEach(function (t) { t.stop(); });
+        if (!blob.size) { showToast('Запись не удалась', 'error'); return; }
+        downloadBlob(blob, 'biolab-' + state.modelId + '.webm');
+        showToast('Видео сохранено', 'success');
+      };
+      recorder.start();
+      recBtn.classList.add('is-on');
+      var sp = recBtn.querySelector('span'); if (sp) sp.textContent = 'Стоп';
+      recTimer = setTimeout(function () { if (recorder) recorder.stop(); }, 8000);
+    });
+
+    /* каркас (п.46) */
+    $('btnWire').addEventListener('click', function () {
+      var r = window.__bioRenderer;
+      if (!r || !r.gl) return;
+      var on = !r.wireframe;
+      r.setWireframe(on);
+      this.classList.toggle('is-on', on);
+      this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    /* сравнение двух моделей (п.56): вторая сцена в отдельном канвасе */
+    var compareRenderer = null, compareOpen = false;
+    var compareModelId = MODELS.length > 1 ? MODELS[1].id : (MODELS[0] ? MODELS[0].id : null);
+    function compareSetModel(id) {
+      var m = null;
+      for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) m = MODELS[i];
+      if (!m || !compareRenderer || !compareRenderer.gl) return;
+      compareModelId = id;
+      compareRenderer.setModel(m, builtById[id].parts);
+    }
+    function toggleCompare(open) {
+      var pane = $('comparePane');
+      if (!pane) return;
+      compareOpen = open;
+      pane.hidden = !open;
+      var b = $('btnCompare');
+      b.classList.toggle('is-on', open);
+      b.setAttribute('aria-pressed', open ? 'true' : 'false');
+      if (!open) return;
+      if (!compareRenderer) {
+        try { compareRenderer = new E.Renderer($('compareCanvas'), { labelsEl: null }); }
+        catch (err) { console.error(err); compareRenderer = null; }
+        window.__bioCompareRenderer = compareRenderer || null;
+        if (!compareRenderer || !compareRenderer.gl) {
+          showToast('Не удалось открыть вторую 3D-сцену', 'error');
+          pane.hidden = true; compareOpen = false; b.classList.remove('is-on');
+          return;
+        }
+      }
+      compareRenderer.resize();
+      compareSetModel(compareModelId);
+    }
+    $('btnCompare').addEventListener('click', function () { toggleCompare(!compareOpen); });
+    $('compareClose').addEventListener('click', function () { toggleCompare(false); });
+    var cmpSel = $('compareSelect');
+    if (cmpSel) {
+      cmpSel.innerHTML = MODELS.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + '</option>'; }).join('');
+      cmpSel.value = compareModelId;
+      cmpSel.addEventListener('change', function () { compareSetModel(cmpSel.value); });
+    }
+
+    /* звук процессов (п.63) */
+    var soundBtn = $('btnSound');
+    function applySound() {
+      soundBtn.classList.toggle('is-on', labPrefs.sound);
+      soundBtn.setAttribute('aria-pressed', labPrefs.sound ? 'true' : 'false');
+      soundBtn.dataset.tip = 'Звук: ' + (labPrefs.sound ? 'вкл' : 'выкл');
+      soundBtn.title = 'Звуки процессов: ' + (labPrefs.sound ? 'вкл' : 'выкл');
+      if (labPrefs.sound) audioCtx();
+    }
+    soundBtn.addEventListener('click', function () {
+      labPrefs.sound = !labPrefs.sound;
+      saveLabPrefs();
+      applySound();
+    });
+
+    /* фон сцены (п.50) */
+    var BG_CLASSES = ['bg-sky', 'bg-rose', 'bg-graphite'];
+    function applyBg() {
+      var wrap = $('canvasWrap');
+      if (wrap) { for (var i = 0; i < BG_CLASSES.length; i++) wrap.classList.remove(BG_CLASSES[i]); wrap.classList.add('bg-' + labPrefs.bg); }
+      var chips = document.querySelectorAll('#bgChips .bg-chip');
+      for (var j = 0; j < chips.length; j++) chips[j].classList.toggle('is-on', chips[j].getAttribute('data-bg') === labPrefs.bg);
+    }
+    var bgHost = $('bgChips');
+    if (bgHost) bgHost.addEventListener('click', function (e) {
+      var b = e.target.closest('.bg-chip');
+      if (!b) return;
+      labPrefs.bg = b.getAttribute('data-bg');
+      saveLabPrefs();
+      applyBg();
+    });
+
+    /* скорость анимаций (п.51) */
+    var speedRange = $('speedRange'), speedVal = $('speedVal');
+    function applySpeed() {
+      if (speedRange) {
+        speedRange.value = labPrefs.speed;
+        speedRange.style.setProperty('--fill', ((labPrefs.speed - 0.25) / 1.75 * 100) + '%');
+      }
+      if (speedVal) speedVal.textContent = (Math.round(labPrefs.speed * 100) / 100) + '×';
+      if (renderer && renderer.gl) renderer.setSpeed(labPrefs.speed);
+    }
+    if (speedRange) speedRange.addEventListener('input', function () {
+      labPrefs.speed = Number(speedRange.value) || 1;
+      saveLabPrefs();
+      applySpeed();
+    });
+
+    /* пауза и шаги (п.52–53) */
+    var labPaused = false;
+    var pauseBtn = $('btnPause'), stepBackBtn = $('btnStepBack'), stepFwdBtn = $('btnStepFwd');
+    function applyPaused() {
+      var r = window.__bioRenderer;
+      if (r && r.gl) r.setPaused(labPaused);
+      if (pauseBtn) {
+        pauseBtn.classList.toggle('is-on', labPaused);
+        pauseBtn.setAttribute('aria-pressed', labPaused ? 'true' : 'false');
+        var sp = pauseBtn.querySelector('span'); if (sp) sp.textContent = labPaused ? 'Пуск' : 'Пауза';
+      }
+      if (stepBackBtn) stepBackBtn.hidden = !labPaused;
+      if (stepFwdBtn) stepFwdBtn.hidden = !labPaused;
+    }
+    if (pauseBtn) pauseBtn.addEventListener('click', function () { labPaused = !labPaused; applyPaused(); });
+    if (stepBackBtn) stepBackBtn.addEventListener('click', function () { var r = window.__bioRenderer; if (r && r.gl) r.stepTime(-0.15); });
+    if (stepFwdBtn) stepFwdBtn.addEventListener('click', function () { var r = window.__bioRenderer; if (r && r.gl) r.stepTime(0.15); });
+
+    /* разрез (п.47) */
+    var clipRange = $('clipRange'), clipVal = $('clipVal');
+    function applyClip() {
+      var v = Number(clipRange.value) || 0;
+      clipRange.style.setProperty('--fill', v + '%');
+      if (clipVal) clipVal.textContent = v > 0 ? Math.round(v) + '%' : 'выкл';
+      var r = window.__bioRenderer;
+      if (r && r.gl) r.setClip(v / 100);
+    }
+    if (clipRange) clipRange.addEventListener('input', applyClip);
+
+    loadLabPrefs();
+    applyBg();
+    applySpeed();
+    applySound();
+    applyPaused();
+    applyClip();
+
     var range = $('explodeRange');
     function onExplodeInput() {
       var v = Number(range.value) || 0;
@@ -1037,25 +1338,19 @@
       });
     }
 
-    /* пресеты-фильтры над канвасом */
+    /* пресеты-фильтры над канвасом + легенда цветов — один обработчик */
     var chipsEl = $('filterChips');
     if (chipsEl) {
       chipsEl.addEventListener('click', function (e) {
         var b = e.target.closest('.filter-chip');
-        if (!b) return;
-        var fid = b.getAttribute('data-filter');
-        var r = window.__bioRenderer;
-        if (!r || !r.gl) return;
-        state.isolateId = null;
-        state.preset = fid;
-        for (var i = 0; i < ANATOMY_FILTERS.length; i++) {
-          if (ANATOMY_FILTERS[i].id === fid) {
-            if (ANATOMY_FILTERS[i].ids) r.showOnlyPartIds(ANATOMY_FILTERS[i].ids);
-            else r.showAllParts();
-            break;
-          }
-        }
-        renderFilterChips();
+        if (b) applyFilterPreset(b.getAttribute('data-filter'));
+      });
+    }
+    var legendEl = $('filterLegend');
+    if (legendEl) {
+      legendEl.addEventListener('click', function (e) {
+        var b = e.target.closest('.legend-chip');
+        if (b) applyFilterPreset(b.getAttribute('data-filter'));
       });
     }
 
@@ -1129,6 +1424,41 @@
         });
       });
     }
+
+    /* скрытый счётчик FPS (п.64): тройной клик по версии в футере */
+    (function initFpsBadge() {
+      var ver = document.querySelector('.footer-version');
+      if (!ver) return;
+      var clicks = 0, timer = null, badge = null, raf = 0;
+      function stop() {
+        cancelAnimationFrame(raf); raf = 0;
+        if (badge) { badge.remove(); badge = null; }
+      }
+      function toggle() {
+        if (badge) { stop(); return; }
+        badge = document.createElement('div');
+        badge.id = 'fpsBadge';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = '— fps';
+        document.body.appendChild(badge);
+        var frames = 0, last = performance.now();
+        (function loop(now) {
+          frames++;
+          if (now - last >= 500) {
+            badge.textContent = Math.round(frames * 1000 / (now - last)) + ' fps';
+            frames = 0; last = now;
+          }
+          raf = requestAnimationFrame(loop);
+        })(last);
+      }
+      ver.style.cursor = 'pointer';
+      ver.addEventListener('click', function () {
+        clicks++;
+        clearTimeout(timer);
+        timer = setTimeout(function () { clicks = 0; }, 600);
+        if (clicks >= 3) { clicks = 0; toggle(); }
+      });
+    })();
   }
 
   /* ---------- онбординг 3D-лаборатории ---------- */

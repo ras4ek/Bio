@@ -200,6 +200,38 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12a9 9 0 11-2.6-6.4M21 3v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span>Вращение</span>
               </button>
+              <button type="button" class="tool-btn" id="btnViewFront" title="Ракурс: спереди" data-tip="Спереди" aria-label="Ракурс: спереди">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+                <span>Спереди</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnViewTop" title="Ракурс: сверху" data-tip="Сверху" aria-label="Ракурс: сверху">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="12" rx="8" ry="5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+                <span>Сверху</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnViewSide" title="Ракурс: сбоку" data-tip="Сбоку" aria-label="Ракурс: сбоку">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="12" rx="5" ry="8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+                <span>Сбоку</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnShot" title="Скриншот модели (PNG)" data-tip="Скриншот">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="2"/></svg>
+                <span>Снимок</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnRecord" title="Записать видео до 8 секунд (WebM)" data-tip="Запись видео" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M15.5 10.5l5-2.8v8.6l-5-2.8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                <span>Видео</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnWire" title="Каркасный режим — рёбра сетки вместо заливки" data-tip="Каркас" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l8 5v8l-8 5-8-5V8l8-5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 3v18M4 8l16 8M20 8L4 16" stroke="currentColor" stroke-width="1.2"/></svg>
+                <span>Каркас</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnCompare" title="Сравнить две модели рядом" data-tip="Сравнить" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="8" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M12 3.5v17" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/></svg>
+                <span>Сравнить</span>
+              </button>
+              <button type="button" class="tool-btn" id="btnSound" title="Звуки процессов (по умолчанию выключены)" data-tip="Звук: выкл" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4a1 1 0 01-1-1v-3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path class="snd-waves" d="M15.5 9a4.2 4.2 0 010 6M18 6.8a7.6 7.6 0 010 10.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span>Звук</span>
+              </button>
               <button type="button" class="tool-btn" id="btnReset" title="Сбросить ракурс">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/></svg>
                 <span>Сброс</span>
@@ -217,6 +249,7 @@
 
 
           <div class="canvas-wrap" id="canvasWrap">
+            <div class="stage-shadow" aria-hidden="true"></div>
             <canvas id="bioCanvas" aria-label="Интерактивная 3D-модель"></canvas>
             <div class="filter-chips" id="filterChips" hidden></div>
             <div class="labels-layer" id="labels"></div>
@@ -231,7 +264,49 @@
             <div class="stage-hint" id="stageHint">Тяни — вращать · нажми на часть — расскажем, что это</div>
           </div>
 
+          <div class="compare-pane" id="comparePane" hidden>
+            <div class="compare-head">
+              <span class="compare-title">Сравнить с:</span>
+              <select id="compareSelect" class="compare-select" aria-label="Вторая модель для сравнения"></select>
+              <button type="button" class="compare-close" id="compareClose" aria-label="Закрыть сравнение" data-tip="Закрыть">✕</button>
+            </div>
+            <div class="compare-canvas-wrap"><canvas id="compareCanvas" aria-label="Вторая модель"></canvas></div>
+          </div>
+
           <div class="stage-bottom">
+            <div class="stage-extra">
+              <div class="bg-chips" id="bgChips" role="group" aria-label="Фон сцены">
+                <span class="extra-label">Фон</span>
+                <button type="button" class="bg-chip is-on" data-bg="sky" data-tip="Небо">Небо</button>
+                <button type="button" class="bg-chip" data-bg="rose" data-tip="Роза">Роза</button>
+                <button type="button" class="bg-chip" data-bg="graphite" data-tip="Графит">Графит</button>
+              </div>
+              <div class="speed-row">
+                <label for="speedRange" class="extra-label">Скорость</label>
+                <input type="range" id="speedRange" min="0.25" max="2" step="0.05" value="1" aria-label="Скорость анимаций">
+                <span class="speed-val" id="speedVal">1.0×</span>
+              </div>
+              <div class="time-row">
+                <button type="button" class="tool-btn" id="btnPause" title="Пауза процессов" data-tip="Пауза" aria-pressed="false">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1.4" fill="currentColor"/></svg>
+                  <span>Пауза</span>
+                </button>
+                <button type="button" class="tool-btn" id="btnStepBack" title="Шаг назад 0,15с" data-tip="Шаг назад" hidden aria-label="Шаг назад">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 5v14L8 12l10-7z" fill="currentColor"/><path d="M6 5v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <span>−0,15с</span>
+                </button>
+                <button type="button" class="tool-btn" id="btnStepFwd" title="Шаг вперёд 0,15с" data-tip="Шаг вперёд" hidden aria-label="Шаг вперёд">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 5v14l10-7L6 5z" fill="currentColor"/><path d="M18 5v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <span>+0,15с</span>
+                </button>
+              </div>
+              <div class="clip-row" id="clipRow">
+                <label for="clipRange" class="extra-label">Разрез</label>
+                <input type="range" id="clipRange" min="0" max="100" value="0" aria-label="Разрез модели">
+                <span class="clip-val" id="clipVal">выкл</span>
+              </div>
+            </div>
+            <div class="stage-legend" id="filterLegend" hidden aria-label="Легенда цветов"></div>
             <div class="explode-row" id="explodeRow">
               <label for="explodeRange">Разобрать по частям</label>
               <input type="range" id="explodeRange" min="0" max="100" value="0" aria-label="Разобрать клетку по частям">
