@@ -46,7 +46,7 @@ self.addEventListener('fetch', function (e) {
   // Навигация: сеть с фолбэком на index.html из кэша.
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, { cache: 'no-cache' }).then(function (res) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put('./', copy); c.put('index.html', res.clone()); });
         return res;
@@ -60,7 +60,7 @@ self.addEventListener('fetch', function (e) {
   // Ресурсы: stale-while-revalidate — мгновенно из кэша, фоном обновляем.
   e.respondWith(
     caches.match(req).then(function (hit) {
-      var network = fetch(req).then(function (res) {
+      var network = fetch(req, { cache: 'no-cache' }).then(function (res) {
         if (res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
