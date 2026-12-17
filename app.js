@@ -221,17 +221,35 @@
     if (!window.BIO_ANATOMY) return;
     var wrap = $('canvasWrap');
     var skel = null;
-    function setState(st) {
+    function setState(st, pct, loaded) {
       if (st === 'fetch' || st === 'decode') {
         if (!skel) {
           skel = document.createElement('div');
           skel.className = 'glb-skeleton';
           skel.innerHTML = '<span class="glb-skel-text"></span>' +
+            '<span class="glb-skel-bar"><i></i></span>' +
             '<span class="skel w80"></span><span class="skel w60"></span><span class="skel w40"></span>';
           wrap.appendChild(skel);
         }
-        skel.querySelector('.glb-skel-text').textContent =
-          st === 'fetch' ? 'Загружаю реальную анатомию… (~8 МБ)' : 'Распаковываю…';
+        var bar = skel.querySelector('.glb-skel-bar i');
+        var barWrap = skel.querySelector('.glb-skel-bar');
+        if (st === 'fetch') {
+          var txt;
+          if (typeof pct === 'number' && pct >= 0) {
+            txt = 'Загружаю реальную анатомию… ' + pct + '%'; /* п.83: проценты из Content-Length */
+            if (bar) bar.style.width = pct + '%';
+            if (barWrap) barWrap.classList.remove('is-unknown');
+          } else {
+            txt = loaded ? 'Загружаю реальную анатомию… ' + (loaded / 1048576).toFixed(1) + ' МБ'
+                         : 'Загружаю реальную анатомию…';
+            if (barWrap) barWrap.classList.add('is-unknown');
+          }
+          skel.querySelector('.glb-skel-text').textContent = txt;
+        } else {
+          skel.querySelector('.glb-skel-text').textContent = 'Распаковываю…';
+          if (bar) bar.style.width = '100%';
+          if (barWrap) barWrap.classList.remove('is-unknown');
+        }
         return;
       }
       if (st === 'done') {
@@ -566,6 +584,40 @@
     }
   }
 
+  /* п.79: миниатюра «до» — кадр перед изоляцией; клик возвращает всё */
+  var isoShotUrl = null;
+  function captureIsoBefore() {
+    var r = window.__bioRenderer, thumb = $('isoThumb');
+    if (!r || !r.gl || !thumb) return;
+    r.snapshot(function (blob) {
+      if (!blob || !state.isolateId) return; /* изоляцию уже сняли — кадр не нужен */
+      if (isoShotUrl) URL.revokeObjectURL(isoShotUrl);
+      isoShotUrl = URL.createObjectURL(blob);
+      thumb.src = isoShotUrl;
+      thumb.hidden = false;
+    });
+  }
+  function hideIsoBefore() {
+    var thumb = $('isoThumb');
+    if (thumb) thumb.hidden = true;
+    if (isoShotUrl) { URL.revokeObjectURL(isoShotUrl); isoShotUrl = null; }
+  }
+  function reRenderSelectedCard() {
+    if (!state.selectedId) return;
+    var m = currentModel(), parts = learnableParts(m);
+    for (var i = 0; i < parts.length; i++) if (parts[i].id === state.selectedId) { renderInfo(parts[i]); break; }
+  }
+
+  /* п.77: «учить в курсе» — только там, где в курсе есть реально подходящий урок
+     (l4-2 «Нейрон: электричество внутри нас», l4-3 «От клетки к организму»);
+     остальным структурам ссылка не показывается */
+  var COURSE_MAP = {
+    brain: 'l4-2', cerebellum: 'l4-2', brainstem: 'l4-2', spinalcord: 'l4-2', nerves: 'l4-2',
+    heart: 'l4-3', aorta: 'l4-3', carotids: 'l4-3', venacava: 'l4-3', lungs: 'l4-3', trachea: 'l4-3',
+    stomach: 'l4-3', liver: 'l4-3', intestines: 'l4-3', kidneys: 'l4-3', spine: 'l4-3', femur: 'l4-3'
+  };
+  var COURSE_TITLES = { 'l4-2': 'Нейрон: электричество внутри нас', 'l4-3': 'От клетки к организму' };
+
   function renderInfo(part) {
     var body = $('partSheetBody');
     if (!body) return;
@@ -576,7 +628,10 @@
     var studied = !!state.studied[state.modelId + ':' + part.id];
     var sheet = $('partSheet');
     if (sheet) sheet.style.setProperty('--pc', part.color || '#7cf29b');
+    var courseId = state.modelId === 'body' ? COURSE_MAP[part.id] : null;
+    var shotIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13" r="3" stroke="currentColor" stroke-width="2"/></svg>';
     body.innerHTML =
+      '<img class="ps-shot" id="psShot" alt="Кадр текущего ракурса" hidden>' +
       '<div class="ps-head">' +
         '<span class="info-kicker" style="--c:' + part.color + '"><i></i>' + esc(part.tag || 'Структура') + '</span>' +
         '<span class="ps-count">' + (studied ? '✓ ' : '') + (idx + 1) + ' / ' + parts.length + '</span>' +
@@ -588,7 +643,9 @@
       '<div class="ps-actions">' +
         '<button type="button" class="ps-nav ps-isolate" data-ps-isolate>Показать отдельно</button>' +
         '<button type="button" class="ps-nav ps-showall" data-ps-showall hidden>Показать всё</button>' +
+        '<button type="button" class="ps-nav ps-target" data-ps-target title="Центрировать камеру на структуре">' + shotIco + ' Центр</button>' +
       '</div>' +
+      (courseId ? '<button type="button" class="ps-course" data-ps-course="' + courseId + '" title="' + esc(COURSE_TITLES[courseId] || '') + '">Учить в курсе →</button>' : '') +
       '<div class="ps-foot">' +
         '<button type="button" class="ps-nav ps-prev" data-ps-prev aria-label="Предыдущая структура">←</button>' +
         '<button type="button" class="ps-nav ps-next" data-ps-next>Следующая структура →</button>' +
@@ -603,6 +660,19 @@
     }
     body.scrollTop = 0;
     sheetShow();
+    /* п.76: маленький кадр текущего ракурса сверху карточки */
+    var r3 = window.__bioRenderer;
+    var shot = body.querySelector('#psShot');
+    if (shot && r3 && r3.gl) {
+      var token = part.id;
+      r3.snapshot(function (blob) {
+        if (!blob || state.selectedId !== token) return;
+        if (shot._url) URL.revokeObjectURL(shot._url);
+        shot._url = URL.createObjectURL(blob);
+        shot.src = shot._url;
+        shot.hidden = false;
+      });
+    }
   }
 
   function partStep(dir) {
@@ -619,6 +689,7 @@
   function isolatePartById(id, skipInfo) {
     var r = window.__bioRenderer;
     if (!r || !r.gl || !id) return;
+    captureIsoBefore(); /* п.79: кадр «до» — до сокрытия остальных частей */
     r.showOnlyPartIds([id]);
     for (var i = 0; i < r.parts.length; i++) {
       if (r.parts[i].def.id === id) { r.fitToPart(i); break; }
@@ -635,6 +706,7 @@
     var r = window.__bioRenderer;
     state.isolateId = null;
     state.preset = 'all';
+    hideIsoBefore();
     if (r && r.gl) {
       r.showAllParts();
       if (restoreCamera) r.resetView();
@@ -671,7 +743,9 @@
     host.innerHTML = ANATOMY_FILTERS.map(function (f) {
       var active = f.id === 'all' ? (state.preset === 'all' && state.isolateId === null) : (state.isolateId === null && state.preset === f.id);
       return '<button type="button" class="filter-chip' + (active ? ' is-on' : '') + '" data-filter="' + f.id + '">' + esc(f.name) + '</button>';
-    }).join('');
+    }).join('') +
+      '<button type="button" class="filter-chip' + (xrayOn ? ' is-on' : '') + '" data-xray="1" aria-pressed="' + (xrayOn ? 'true' : 'false') + '" title="Полупрозрачная кожа — органы видны сквозь тело">Рентген</button>' +
+      '<button type="button" class="filter-chip" data-structs="1" title="Все структуры: поиск, избранное, история, тест">Все структуры</button>';
     renderFilterLegend();
   }
 
@@ -709,8 +783,118 @@
     renderFilterChips();
   }
 
+  /* ---------- п.69–71, 78/81: шторка «Все структуры» ---------- */
+  var STRUCT_KEY = 'biolab.structs.v1';
+  var structData = { fav: [], hist: [] };
+  function loadStructData() {
+    try {
+      var d = JSON.parse(localStorage.getItem(STRUCT_KEY) || '{}');
+      if (d && typeof d === 'object') {
+        if (Array.isArray(d.fav)) structData.fav = d.fav.filter(function (x) { return typeof x === 'string'; });
+        if (Array.isArray(d.hist)) structData.hist = d.hist.filter(function (x) { return typeof x === 'string'; });
+      }
+    } catch (e) {}
+  }
+  function saveStructData() {
+    try { localStorage.setItem(STRUCT_KEY, JSON.stringify(structData)); } catch (e) {}
+  }
+  function toggleFav(id) {
+    var i = structData.fav.indexOf(id);
+    if (i >= 0) structData.fav.splice(i, 1);
+    else structData.fav.unshift(id);
+    saveStructData();
+    renderDrawerBody();
+    showToast(structData.fav.indexOf(id) >= 0 ? 'Добавлено в избранное' : 'Убрано из избранного', 'success');
+  }
+  /* п.71: последние 10 просмотренных структур тела */
+  function addHistory(id) {
+    var i = structData.hist.indexOf(id);
+    if (i >= 0) structData.hist.splice(i, 1);
+    structData.hist.unshift(id);
+    if (structData.hist.length > 10) structData.hist.length = 10;
+    saveStructData();
+    var sd = $('structDrawer');
+    if (sd && !sd.hidden && drawerTab === 'hist') renderDrawerBody();
+  }
+  function bodyPartsAll() {
+    var sc = builtById['body'];
+    return sc ? sc.parts.filter(function (p) { return p.learnable !== false; }) : [];
+  }
+  function findBodyPart(id) {
+    var arr = bodyPartsAll();
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+    return null;
+  }
+  var drawerTab = 'all';
+  var drawerQuery = '';
+  function toggleDrawer(open) {
+    var d = $('structDrawer');
+    if (!d) return;
+    var willOpen = (open === undefined) ? d.hidden : !!open;
+    d.hidden = !willOpen;
+    d.setAttribute('aria-hidden', willOpen ? 'false' : 'true');
+    var b = document.querySelector('[data-structs]');
+    if (b) b.classList.toggle('is-on', willOpen);
+    if (willOpen) {
+      renderDrawerBody();
+      var inp = $('sdSearch');
+      if (inp && willOpen) setTimeout(function () { inp.focus(); }, 120);
+    }
+  }
+  function renderDrawerBody() {
+    var host = $('sdBody'), drawer = $('structDrawer');
+    if (!host || !drawer || drawer.hidden) return;
+    var parts = bodyPartsAll();
+    var cnt = $('sdCount');
+    if (cnt) cnt.textContent = parts.length + ' структур';
+    if (drawerTab === 'quiz') { renderQuizFind(host); return; }
+    var q = drawerQuery.toLowerCase();
+    var rows;
+    if (drawerTab === 'fav') rows = structData.fav.map(findBodyPart).filter(Boolean);
+    else if (drawerTab === 'hist') rows = structData.hist.map(findBodyPart).filter(Boolean);
+    else rows = parts;
+    if (q) {
+      rows = rows.filter(function (p) {
+        return p.name.toLowerCase().indexOf(q) >= 0 || (p.tag || '').toLowerCase().indexOf(q) >= 0;
+      });
+    }
+    if (!rows.length) {
+      var msg = drawerTab === 'fav' ? 'Пока нет избранного — нажми ☆ у структуры.'
+        : (drawerTab === 'hist' ? 'История пуста — открой пару структур на модели.'
+        : 'Ничего не нашлось. Попробуй другое слово.');
+      host.innerHTML = '<div class="sd-empty">' + esc(msg) + '</div>';
+      return;
+    }
+    host.innerHTML = rows.map(function (p) {
+      var fav = structData.fav.indexOf(p.id) >= 0;
+      return '<div class="sd-row" data-id="' + p.id + '" role="button" tabindex="0">' +
+        '<span class="sd-dot" style="--c:' + p.color + '"></span>' +
+        '<span class="sd-name">' + esc(p.name) + '</span>' +
+        (p.tag ? '<span class="sd-tag">' + esc(p.tag) + '</span>' : '') +
+        '<button type="button" class="sd-ico sd-star' + (fav ? ' is-on' : '') + '" data-star="' + p.id + '" aria-label="' + (fav ? 'Убрать из избранного' : 'В избранное') + '" title="В избранное">' + (fav ? '★' : '☆') + '</button>' +
+        '<button type="button" class="sd-ico sd-iso" data-iso="' + p.id + '" aria-label="Показать отдельно" title="Показать отдельно (п.67: работает и для групп мышц)">⤢</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------- п.72: рентген — кожа становится полупрозрачной (0.05 → 0.25), плавно ---------- */
+  var xrayOn = false;
+  var SKIN_BASE_OPACITY = 0.05;
+  function toggleXray() {
+    xrayOn = !xrayOn;
+    var r = window.__bioRenderer;
+    if (r && r.gl) r.setPartOpacityGoal('skin', xrayOn ? 0.25 : SKIN_BASE_OPACITY);
+    renderFilterChips();
+  }
+
   /* ---------- выбор структуры ---------- */
   function onSelect(part, index) {
+    /* п.78/81: во время теста клик по модели — ответ на вопрос, обычный выбор не делаем
+       (иначе клики по телу отмечали бы структуры изученными) */
+    if (quizFind.active && quizFind.phase === 'ask' && state.modelId === 'body') {
+      handleQuizPick(part);
+      return;
+    }
     if (part && part.learnable !== false) {
       /* вибро-отклик при выборе части (п.62) + мягкий бип, если звук включён */
       if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
@@ -728,6 +912,8 @@
         else if (done % 10 === 0) showToast('Изучено ' + done + ' из ' + TOTAL + ' структур', 'success');
       }
       renderInfo(part);
+      /* п.71: история последних просмотренных структур тела */
+      if (state.modelId === 'body') addHistory(part.id);
       /* листаем структуры в режиме изоляции — изолируем новую часть */
       if (state.isolateId !== null && state.isolateId !== part.id) isolatePartById(part.id, true);
     } else {
@@ -738,11 +924,17 @@
     updateProgressUI();
   }
 
-  function selectPartById(id) {
+  function selectPartById(id, fly) {
     var renderer = window.__bioRenderer;
     if (renderer && renderer.gl) {
       for (var i = 0; i < renderer.parts.length; i++) {
-        if (renderer.parts[i].def.id === id) { renderer.select(i, true); ensureStageInView(); return; }
+        if (renderer.parts[i].def.id === id) {
+          renderer.select(i, true);
+          /* п.68/84: плавный подлёт камеры к структуре */
+          if (fly) renderer.fitToPart(i);
+          ensureStageInView();
+          return;
+        }
       }
       return;
     }
@@ -777,6 +969,11 @@
     if (!m) return;
     state.modelId = id; state.selectedId = null; state.selectedIdx = -1;
     state.isolateId = null; state.preset = 'all';
+    /* шторка и тест живут только у тела; рентген и кадр «до» сбрасываем */
+    toggleDrawer(false);
+    stopQuizFind();
+    xrayOn = false;
+    hideIsoBefore();
     renderFilterChips();
     /* разрез сбрасывается при смене модели (диапазон X у каждой свой) */
     var clipEl = $('clipRange'), clipV = $('clipVal');
@@ -934,9 +1131,111 @@
   }
   function quizReset() { quiz = { i: 0, score: 0, answered: false, picked: -1, done: false }; renderQuiz(); }
 
+  /* ---------- п.78/81: тест «найди структуру на теле» (с категориями) ---------- */
+  var QUIZ_CATS = [
+    { id: 'mix', name: 'Все' },
+    { id: 'skeleton', name: 'Кости' },
+    { id: 'organs', name: 'Органы' },
+    { id: 'vessels', name: 'Сосуды' },
+    { id: 'muscles', name: 'Мышцы' }
+  ];
+  function quizPool(catId) {
+    var parts = bodyPartsAll();
+    if (catId === 'mix') return parts;
+    var f = null;
+    for (var i = 0; i < ANATOMY_FILTERS.length; i++) if (ANATOMY_FILTERS[i].id === catId) f = ANATOMY_FILTERS[i];
+    if (!f || !f.ids) return parts;
+    return parts.filter(function (p) { return f.ids.indexOf(p.id) >= 0; });
+  }
+  var quizFind = { active: false, cat: 'mix', order: [], i: 0, score: 0, phase: 'idle', lastOk: false, pickedName: '', timer: null };
+  function startQuizFind(cat) {
+    var pool = quizPool(cat).slice();
+    /* перемешать и взять до 5 вопросов (в «Мышцах» их всего 4 — честно берём сколько есть) */
+    for (var i = pool.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = pool[i];
+      pool[i] = pool[j]; pool[j] = t;
+    }
+    quizFind.order = pool.slice(0, Math.min(5, pool.length)).map(function (p) { return p.id; });
+    if (!quizFind.order.length) return;
+    quizFind.active = true; quizFind.cat = cat;
+    quizFind.i = 0; quizFind.score = 0; quizFind.phase = 'ask';
+    renderDrawerBody();
+  }
+  function stopQuizFind() {
+    clearTimeout(quizFind.timer);
+    quizFind.active = false; quizFind.phase = 'idle';
+    var host = $('sdBody');
+    if (host && !$('structDrawer').hidden && drawerTab === 'quiz') renderDrawerBody();
+  }
+  function handleQuizPick(part) {
+    if (!part || part.learnable === false) return;
+    var target = quizFind.order[quizFind.i];
+    var ok = part.id === target;
+    if (ok) quizFind.score++;
+    quizFind.phase = 'feedback';
+    quizFind.lastOk = ok;
+    quizFind.pickedName = part.name;
+    /* при промахе подсвечиваем правильную часть (без открытия карточки) */
+    var r = window.__bioRenderer;
+    if (!ok && r && r.gl) {
+      for (var i = 0; i < r.parts.length; i++) {
+        if (r.parts[i].def.id === target) { r.select(i, false); break; }
+      }
+    }
+    renderDrawerBody();
+    quizFind.timer = setTimeout(function () {
+      if (quizFind.i < quizFind.order.length - 1) {
+        quizFind.i++; quizFind.phase = 'ask';
+        renderDrawerBody();
+      } else {
+        quizFind.phase = 'done'; quizFind.active = false;
+        var n = quizFind.order.length;
+        showToast('Тест «найди структуру»: ' + quizFind.score + ' из ' + n + (quizFind.score === n ? ' — все верно!' : ''), quizFind.score === n ? 'success' : 'info');
+        renderDrawerBody();
+      }
+    }, 1500);
+  }
+  function renderQuizFind(host) {
+    /* интро: старт с категориями */
+    if (!quizFind.active && quizFind.phase !== 'done') {
+      host.innerHTML = '<div class="sd-quiz-intro"><b>Найди структуру на теле</b>' +
+        '<p>Показываем название — ты кликаешь её на 3D-модели. До 5 вопросов, результат — в тосте.</p>' +
+        '<div class="sd-cats">' + QUIZ_CATS.map(function (c) {
+          var n = quizPool(c.id).length;
+          return '<button type="button" class="filter-chip" data-qcat="' + c.id + '"' + (n < 3 ? ' disabled title="Мало структур"' : '') + '>' +
+            esc(c.name) + ' <i>' + n + '</i></button>';
+        }).join('') + '</div></div>';
+      return;
+    }
+    if (quizFind.phase === 'done') {
+      var n = quizFind.order.length, pct = Math.round(quizFind.score / n * 100);
+      host.innerHTML = '<div class="sd-quiz-intro"><b>Результат: ' + quizFind.score + ' из ' + n + '</b>' +
+        '<div class="quiz-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="sd-cats">' +
+        '<button type="button" class="filter-chip" data-qagain="1">Ещё раз</button>' +
+        '<button type="button" class="filter-chip" data-qstop="1">Закрыть тест</button>' +
+        '</div></div>';
+      return;
+    }
+    /* вопрос / фидбек */
+    var target = findBodyPart(quizFind.order[quizFind.i]);
+    host.innerHTML = '<div class="sd-quiz-run">' +
+      '<div class="sd-quiz-step">Вопрос ' + (quizFind.i + 1) + ' из ' + quizFind.order.length + ' · счёт ' + quizFind.score + '</div>' +
+      '<div class="sd-quiz-target">Найди на теле: <b>' + esc(target ? target.name : '') + '</b></div>' +
+      (quizFind.phase === 'feedback'
+        ? '<div class="sd-quiz-fb ' + (quizFind.lastOk ? 'is-ok' : 'is-bad') + '">' +
+          (quizFind.lastOk ? 'Верно!' : 'Это ' + esc(quizFind.pickedName) + '. Правильная структура подсвечена на модели.') + '</div>'
+        : '<div class="sd-quiz-hint">Кликни эту структуру на 3D-модели</div>') +
+      '<div class="sd-cats">' +
+      '<button type="button" class="filter-chip" data-qskip="1">Пропустить</button>' +
+      '<button type="button" class="filter-chip" data-qstop="1">Выйти из теста</button>' +
+      '</div></div>';
+  }
+
   /* ---------- запуск ---------- */
   function init() {
     loadProgress();
+    loadStructData();
     renderTabs();
     renderFacts();
     renderQuiz();
@@ -981,6 +1280,7 @@
         renderer.setAutoRotate(state.autoRotate);
         applyLabPrefs();
         applyLabelsMode();
+        restoreCam(state.modelId); /* п.82: мягкий возврат к последнему ракурсу */
       } else {
         GL_ERR();
       }
@@ -1296,10 +1596,10 @@
     range.addEventListener('input', onExplodeInput);
     onExplodeInput();
 
-    /* клики по чипсам структур */
+    /* клики по чипсам структур: если активен поиск — камера подлетает к структуре (п.68) */
     $('partsList').addEventListener('click', function (e) {
       var b = e.target.closest('.part-chip');
-      if (b) selectPartById(b.getAttribute('data-part'));
+      if (b) selectPartById(b.getAttribute('data-part'), !!partsQuery);
     });
 
     /* поиск по структурам */
@@ -1335,15 +1635,29 @@
         }
         if (e.target.closest('[data-ps-next]')) { partStep(1); return; }
         if (e.target.closest('[data-ps-prev]')) { partStep(-1); return; }
+        /* п.84: центрировать камеру на структуре из карточки */
+        if (e.target.closest('[data-ps-target]')) {
+          if (state.selectedId) selectPartById(state.selectedId, true);
+          return;
+        }
+        /* п.77: переход к связанному уроку курса */
+        var pc = e.target.closest('[data-ps-course]');
+        if (pc) {
+          if (window.__bioOpenLesson) window.__bioOpenLesson(pc.getAttribute('data-ps-course'));
+          return;
+        }
       });
     }
 
-    /* пресеты-фильтры над канвасом + легенда цветов — один обработчик */
+    /* пресеты-фильтры над канвасом + легенда цветов + рентген/шторка — один обработчик */
     var chipsEl = $('filterChips');
     if (chipsEl) {
       chipsEl.addEventListener('click', function (e) {
         var b = e.target.closest('.filter-chip');
-        if (b) applyFilterPreset(b.getAttribute('data-filter'));
+        if (!b) return;
+        if (b.getAttribute('data-xray')) { toggleXray(); return; }
+        if (b.getAttribute('data-structs')) { toggleDrawer(); return; }
+        applyFilterPreset(b.getAttribute('data-filter'));
       });
     }
     var legendEl = $('filterLegend');
@@ -1353,6 +1667,161 @@
         if (b) applyFilterPreset(b.getAttribute('data-filter'));
       });
     }
+
+    /* ---------- волна 4: шторка «Все структуры» (п.69–71, 78/81) ---------- */
+    var sdEl = $('structDrawer');
+    if (sdEl) {
+      $('sdClose').addEventListener('click', function () {
+        toggleDrawer(false);
+        stopQuizFind();
+      });
+      $('sdSearch').addEventListener('input', function () {
+        drawerQuery = this.value.trim();
+        renderDrawerBody();
+      });
+      $('sdTabs').addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-tab]');
+        if (!b) return;
+        drawerTab = b.getAttribute('data-tab');
+        var btns = $('sdTabs').querySelectorAll('button');
+        for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('is-on', btns[i] === b);
+        renderDrawerBody();
+      });
+      $('sdBody').addEventListener('click', function (e) {
+        var qc = e.target.closest('[data-qcat]');
+        if (qc) { startQuizFind(qc.getAttribute('data-qcat')); return; }
+        if (e.target.closest('[data-qagain]')) { startQuizFind(quizFind.cat); return; }
+        if (e.target.closest('[data-qstop]')) { stopQuizFind(); return; }
+        if (e.target.closest('[data-qskip]')) {
+          quizFind.lastOk = false; quizFind.pickedName = '—'; quizFind.phase = 'feedback';
+          renderDrawerBody();
+          clearTimeout(quizFind.timer);
+          quizFind.timer = setTimeout(function () {
+            if (quizFind.i < quizFind.order.length - 1) { quizFind.i++; quizFind.phase = 'ask'; renderDrawerBody(); }
+            else { quizFind.phase = 'done'; quizFind.active = false; renderDrawerBody(); }
+          }, 900);
+          return;
+        }
+        var star = e.target.closest('[data-star]');
+        if (star) { e.stopPropagation(); toggleFav(star.getAttribute('data-star')); return; }
+        var iso = e.target.closest('[data-iso]');
+        if (iso) { e.stopPropagation(); isolatePartById(iso.getAttribute('data-iso')); return; }
+        var row = e.target.closest('.sd-row');
+        if (row) {
+          if (state.modelId !== 'body') { setModel('body'); }
+          selectPartById(row.getAttribute('data-id'), true);
+        }
+      });
+      /* миниатюра «до» (п.79): клик — вернуть полную модель */
+      var isoThumb = $('isoThumb');
+      if (isoThumb) isoThumb.addEventListener('click', function () {
+        exitIsolation(false);
+        reRenderSelectedCard();
+      });
+    }
+
+    /* ---------- волна 4: ЭКГ-кривая (п.80) ---------- */
+    var ecgBtn = $('btnEcg'), ecgCanvas = $('ecgCanvas'), ecgRaf = 0, ecgOn = false, ecgColor = '';
+    function ecgWave(p) {
+      function g(c, w) { var d = (p - c) / w; return Math.exp(-d * d); }
+      /* PQRST; зубец R чуть раньше пика сокращения (тот же такт 1/1,15 с) */
+      return 0.16 * g(0.02, 0.030) - 0.12 * g(0.062, 0.012) + g(0.075, 0.013) - 0.28 * g(0.095, 0.014) + 0.30 * g(0.24, 0.050);
+    }
+    function drawEcg() {
+      ecgRaf = 0;
+      if (!ecgOn) return;
+      var r = window.__bioRenderer;
+      var dpr = window.devicePixelRatio || 1;
+      var w = ecgCanvas.clientWidth, h = ecgCanvas.clientHeight;
+      if (w && h && (ecgCanvas.width !== Math.round(w * dpr) || ecgCanvas.height !== Math.round(h * dpr))) {
+        ecgCanvas.width = Math.round(w * dpr); ecgCanvas.height = Math.round(h * dpr);
+      }
+      var ctx = ecgCanvas.getContext('2d');
+      if (!ctx || !w || !h) { ecgRaf = requestAnimationFrame(drawEcg); return; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (!ecgColor) ecgColor = getComputedStyle(ecgCanvas).getPropertyValue('--ecg-line').trim() || '#e0526e';
+      var t = (r && r.time !== undefined) ? r.time : performance.now() / 1000;
+      var span = 2.6, mid = h * 0.62, amp = h * 0.42;
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = ecgColor;
+      ctx.beginPath();
+      for (var x = 0; x <= w; x += 2) {
+        var p = ((t * 1.15 - (w - x) / w * span) % 1 + 1) % 1;
+        var y = mid - ecgWave(p) * amp;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      var pHead = ((t * 1.15) % 1 + 1) % 1;
+      ctx.fillStyle = ecgColor;
+      ctx.beginPath(); ctx.arc(w - 2, mid - ecgWave(pHead) * amp, 2.6, 0, Math.PI * 2); ctx.fill();
+      ecgRaf = requestAnimationFrame(drawEcg);
+    }
+    if (ecgBtn && ecgCanvas) {
+      ecgBtn.addEventListener('click', function () {
+        ecgOn = !ecgOn;
+        ecgCanvas.hidden = !ecgOn;
+        ecgBtn.classList.toggle('is-on', ecgOn);
+        ecgBtn.setAttribute('aria-pressed', ecgOn ? 'true' : 'false');
+        if (ecgOn) { ecgColor = ''; ecgRaf = requestAnimationFrame(drawEcg); }
+        else if (ecgRaf) { cancelAnimationFrame(ecgRaf); ecgRaf = 0; }
+      });
+    }
+
+    /* ---------- волна 4: размер подписей (п.75) ---------- */
+    var LS_KEY = 'biolab.labelsize.v1';
+    var labelSize = '1';
+    try { labelSize = localStorage.getItem(LS_KEY) || '1'; } catch (e) {}
+    function applyLabelSize() {
+      var layer = $('labels');
+      if (layer) layer.style.setProperty('--label-scale', labelSize);
+      var group = $('labelSize');
+      if (!group) return;
+      var btns = group.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) {
+        var on = btns[i].getAttribute('data-ls') === labelSize;
+        btns[i].classList.toggle('is-on', on);
+        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    var labelSizeEl = $('labelSize');
+    if (labelSizeEl) {
+      labelSizeEl.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-ls]');
+        if (!b) return;
+        labelSize = b.getAttribute('data-ls');
+        try { localStorage.setItem(LS_KEY, labelSize); } catch (err) {}
+        applyLabelSize();
+      });
+      applyLabelSize();
+    }
+
+    /* ---------- волна 4: ракурс между сессиями (п.82) ---------- */
+    var CAM_KEY = 'biolab.cam.v1';
+    function saveCam() {
+      try {
+        var r = window.__bioRenderer;
+        if (!r || !r.gl || !r.model) return;
+        localStorage.setItem(CAM_KEY, JSON.stringify({
+          modelId: state.modelId,
+          yaw: r.goal.yaw, pitch: r.goal.pitch, zoom: r.goal.zoom,
+          target: r.goalTarget.slice()
+        }));
+      } catch (e) {}
+    }
+    function restoreCam(modelId) {
+      var r = window.__bioRenderer;
+      if (!r || !r.gl) return;
+      var d = null;
+      try { d = JSON.parse(localStorage.getItem(CAM_KEY) || 'null'); } catch (e) {}
+      if (!d || d.modelId !== modelId) return;
+      if (d.target && d.target.length === 3) r.flyTo({ yaw: d.yaw, pitch: d.pitch, zoom: d.zoom, target: d.target });
+      else if (typeof d.yaw === 'number') r.flyTo({ yaw: d.yaw, pitch: d.pitch, zoom: d.zoom });
+    }
+    window.addEventListener('pagehide', saveCam);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') saveCam();
+    });
 
     /* тест: делегирование */
     $('quizCard').addEventListener('click', function (e) {

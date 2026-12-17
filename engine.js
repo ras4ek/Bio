@@ -767,6 +767,8 @@
         pickable: def.pickable !== false,
         /* видимость (изоляция/пресеты): плавный fade через visAlpha */
         visGoal: 1, visAlpha: 1, bounds: null,
+        /* п.72: плавная прозрачность (рентген кожи) — цель, к которой тянется opacity */
+        opacityGoal: def.opacity === undefined ? 1 : def.opacity,
         buf: createPartBuffers(gl, def.builder),
         mat: new Float32Array(16), nm: new Float32Array(9), anchorWorld: [0, 0, 0]
       };
@@ -854,6 +856,12 @@
     if (!rt) return;
     rt.visGoal = visible ? 1 : 0;
     this._visDirty = true;
+  };
+  /* п.72: целевая прозрачность части — рендер плавно тянется к ней каждый кадр */
+  Renderer.prototype.setPartOpacityGoal = function (id, v) {
+    for (var i = 0; i < this.parts.length; i++) {
+      if (this.parts[i].def.id === id) { this.parts[i].opacityGoal = Math.max(0, Math.min(1, v)); }
+    }
   };
   Renderer.prototype.showAllParts = function () {
     for (var i = 0; i < this.parts.length; i++) this.setPartVisible(i, true);
@@ -1065,6 +1073,10 @@
       for (var fi = 0; fi < self.parts.length; fi++) {
         var frt = self.parts[fi];
         frt.visAlpha += (frt.visGoal - frt.visAlpha) * fadeK;
+        /* плавная прозрачность (п.72) */
+        if (frt.opacityGoal !== undefined && frt.opacityGoal !== frt.opacity) {
+          frt.opacity += (frt.opacityGoal - frt.opacity) * fadeK;
+        }
       }
       /* мягкое затухание подсветки наведения (п.55) */
       self.hoverAlpha += ((self.hoverIndex >= 0 ? 1 : 0) - self.hoverAlpha) * (1 - Math.exp(-dt * 8));
@@ -1277,10 +1289,56 @@
   };
 
   /* подписи: сдвигаем от центра модели к краю детали, чтобы не перекрывать её */
+  /* линии-выноски подписей (п.74): тонкая линия от точки на теле к бейджу.
+    Отдельный canvas внутри labels-layer, за бейджами; рисуется только когда
+    подписи включены — тот же тумблер остаётся единственным источником. */
+  Renderer.prototype._drawLabelLeaders = function (segs) {
+    if (!this.labelsEl || !segs.length) return;
+    var lc = this.labelsEl.querySelector('.labels-leader');
+    if (!lc) {
+      lc = document.createElement('canvas');
+      lc.className = 'labels-leader';
+      lc.setAttribute('aria-hidden', 'true');
+      this.labelsEl.insertBefore(lc, this.labelsEl.firstChild);
+    }
+    var w = this.cssW, h = this.cssH;
+    if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
+    var ctx = lc.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    /* цвет — CSS-переменная темы; перечитываем изредка, не каждый кадр */
+    this._leaderTick = (this._leaderTick || 0) + 1;
+    if (!this._leaderColor || this._leaderTick % 90 === 1) {
+      this._leaderColor = getComputedStyle(this.labelsEl).getPropertyValue('--leader-line').trim() || 'rgba(42,54,72,.35)';
+    }
+    ctx.strokeStyle = this._leaderColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i];
+      var dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+      var len = Math.hypot(dx, dy);
+      if (len < 14) continue; /* бейдж и так рядом с точкой — линия не нужна */
+      var cut = Math.min(len - 6, 16); /* не заводим линию под бейдж */
+      var k = (len - cut) / len;
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x1 + dx * k, s.y1 + dy * k);
+    }
+    ctx.stroke();
+  };
+
+  /* очистка выносок — чтобы при выключении тумблера не оставался старый кадр линий */
+  Renderer.prototype._clearLabelLeaders = function () {
+    if (!this.labelsEl) return;
+    var lc = this.labelsEl.querySelector('.labels-leader');
+    if (lc && lc.width) lc.getContext('2d').clearRect(0, 0, lc.width, lc.height);
+  };
+
   Renderer.prototype._updateLabels = function () {
-    if (!this.labelsEl || this.labelsHidden) return;
+    if (!this.labelsEl || this.labelsHidden) { this._clearLabelLeaders(); return; }
     var w = this.cssW, h = this.cssH;
     var cx = w / 2, cy = h / 2;
+    var segs = [];
     for (var i = 0; i < this.labels.length; i++) {
       var lb = this.labels[i], rt = lb.rt;
       if (rt.visAlpha < 0.5) { lb.el.style.display = 'none'; continue; }
@@ -1297,8 +1355,10 @@
         var lx = pr.x + (dx / dist) * push;
         var ly = pr.y + (dy / dist) * push;
         lb.el.style.transform = 'translate3d(' + lx.toFixed(1) + 'px,' + ly.toFixed(1) + 'px,0) translate(-50%,-50%)';
+        if (push > 2) segs.push({ x1: pr.x, y1: pr.y, x2: lx, y2: ly });
       }
     }
+    this._drawLabelLeaders(segs);
   };
 
   global.BioEngine = {

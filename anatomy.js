@@ -1,9 +1,164 @@
+
 /* anatomy.js — реалистичная модель тела человека.
    Источник: Open Anatomy 3D (github.com/MervinR07/open-anatomy-3d),
    построено на Z-Anatomy (CC BY-SA 4.0) и BodyParts3D (CC BY-SA 2.1 JP).
    GLB декодируется в браузере официальным meshopt-декодером (MIT). */
 (function () {
   'use strict';
+  /* ---------- осевые линии сосудов для декоративного кровотока (п.65) ---------- */
+  /* плавная точка на ломаной (Catmull-Rom): капли катятся по сосуду без изломов */
+  function flowPoint(pts, u, out) {
+    var n = pts.length - 1, f = Math.min(u, 0.9999) * n;
+    var i = Math.floor(f), t = f - i;
+    var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+    var t2 = t * t, t3 = t2 * t;
+    for (var k = 0; k < 3; k++) {
+      out[k] = 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t +
+        (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 +
+        (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3);
+    }
+    return out;
+  }
+
+  /* осевая линия меша: ведро по доминирующей оси + среднее в ведре + сглаживание.
+     Возвращает путь и средний «радиус» сосуда (разброс вершин поперёк оси). */
+  function vesselCenterline(pos, buckets) {
+    var min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9], i, k, b;
+    for (i = 0; i < pos.length; i += 9) {
+      for (k = 0; k < 3; k++) {
+        var v = pos[i + k];
+        if (v < min[k]) min[k] = v;
+        if (v > max[k]) max[k] = v;
+      }
+    }
+    var axis = 0, ext = max[0] - min[0];
+    if (max[1] - min[1] >= ext) { axis = 1; ext = max[1] - min[1]; }
+    if (max[2] - min[2] > ext) { axis = 2; ext = max[2] - min[2]; }
+    if (ext <= 0) return null;
+    var sum = new Float64Array(buckets * 3), cnt = new Float64Array(buckets);
+    for (i = 0; i < pos.length; i += 9) {
+      b = Math.floor((pos[i + axis] - min[axis]) / ext * buckets);
+      if (b < 0) b = 0; else if (b >= buckets) b = buckets - 1;
+      for (k = 0; k < 3; k++) sum[b * 3 + k] += pos[i + k];
+      cnt[b]++;
+    }
+    var pts = [];
+    for (b = 0; b < buckets; b++) {
+      if (!cnt[b]) continue;
+      pts.push([sum[b * 3] / cnt[b], sum[b * 3 + 1] / cnt[b], sum[b * 3 + 2] / cnt[b]]);
+    }
+    if (pts.length < 3) return null;
+    /* сглаживание: (пред + 2*тек + след) / 4 */
+    var sm = [];
+    for (i = 0; i < pts.length; i++) {
+      var p = pts[i], pl = pts[Math.max(0, i - 1)], pn = pts[Math.min(pts.length - 1, i + 1)];
+      sm.push([(pl[0] + 2 * p[0] + pn[0]) / 4, (pl[1] + 2 * p[1] + pn[1]) / 4, (pl[2] + 2 * p[2] + pn[2]) / 4]);
+    }
+    /* средний радиус: разброс вершин поперёк оси от точки оси своего ведра */
+    var acc = 0, n2 = 0, a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
+    for (i = 0; i < pos.length; i += 9) {
+      b = Math.floor((pos[i + axis] - min[axis]) / ext * buckets);
+      if (b < 0) b = 0; else if (b >= buckets) b = buckets - 1;
+      if (!cnt[b]) continue;
+      var cp = sm[Math.min(sm.length - 1, Math.round(b / buckets * (sm.length - 1)))];
+      var dx = pos[i + a1] - cp[a1], dy = pos[i + a2] - cp[a2];
+      acc += dx * dx + dy * dy; n2++;
+    }
+    return { pts: sm, r: n2 ? Math.sqrt(acc / n2) : 0.01 };
+  }
+
+  /* ориентация пути по направлению потока: «от сердца» у артерий, «к сердцу» у вен */
+  function orientPath(pts, heartC, away) {
+    var a = pts[0], b = pts[pts.length - 1];
+    var d0 = Math.hypot(a[0] - heartC[0], a[1] - heartC[1], a[2] - heartC[2]);
+    var dn = Math.hypot(b[0] - heartC[0], b[1] - heartC[1], b[2] - heartC[2]);
+    var flip = away ? (d0 > dn) : (d0 < dn);
+    return flip ? pts.slice().reverse() : pts;
+  }
+
+  /* маленькая сфера-капля: прямые буферы, как у обычных частей */
+  function sphereGeom(r, hex, ws, hs) {
+    ws = ws || 9; hs = hs || 6;
+    var pos = [], nor = [], idx = [], rgb = hexToRGB(hex);
+    for (var y = 0; y <= hs; y++) {
+      var phi = y / hs * Math.PI;
+      for (var x = 0; x <= ws; x++) {
+        var th = x / ws * Math.PI * 2;
+        var nx = Math.sin(phi) * Math.cos(th), ny = Math.cos(phi), nz = Math.sin(phi) * Math.sin(th);
+        pos.push(nx * r, ny * r, nz * r); nor.push(nx, ny, nz);
+      }
+    }
+    for (y = 0; y < hs; y++) {
+      for (x = 0; x < ws; x++) {
+        var a = y * (ws + 1) + x, b = a + ws + 1;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    var col = new Float32Array(pos.length);
+    for (var i = 0; i < col.length; i += 3) { col[i] = rgb[0]; col[i + 1] = rgb[1]; col[i + 2] = rgb[2]; }
+    return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: col, idx: new Uint32Array(idx) };
+  }
+
+  /* капли кровотока по реальным осям крупных сосудов (learnable/pickable выключены —
+     счётчик структур, карточки и подписи их не видят). Видимость капли привязана к
+     «родной» части: изоляция и пресеты прячут капли вместе с сосудом. */
+  function addFlowDrops(parts, meshes, centers) {
+    var heartC = centers.heart || [0, 0, 0];
+    var artDrop = '#ff7a86', venDrop = '#8fa2ff';
+    function drops(meshName, owner, color, speed, away, phases, idBase) {
+      var m = meshes[meshName];
+      if (!m) return;
+      var cl = vesselCenterline(m.pos, 14);
+      if (!cl) return;
+      var pts = orientPath(cl.pts, heartC, away);
+      var dr = Math.max(cl.r * 1.45, cl.r + 0.004);
+      for (var i = 0; i < phases.length; i++) {
+        var g = sphereGeom(dr, color);
+        parts.push({
+          id: idBase + i, name: 'Ток крови', label: '', glow: 1.6,
+          learnable: false, pickable: false, hotspots: false,
+          flowOwner: owner, flowPath: pts, flowSpeed: speed, flowPhase: phases[i],
+          explode: [0, 0, 0], anchor: pts[Math.floor(pts.length / 2)].slice(),
+          builder: { add: function () {}, append: function () {}, pos: g.pos, nor: g.nor, col: g.col, idx: g.idx }
+        });
+      }
+    }
+    drops('aorta', 'aorta', artDrop, 0.14, true, [0, 0.5], 'flowAorta');
+    drops('carotid_l', 'carotids', artDrop, 0.16, true, [0.25], 'flowCarL');
+    drops('carotid_r', 'carotids', artDrop, 0.16, true, [0.7], 'flowCarR');
+    drops('vena_cava_superior', 'venacava', venDrop, 0.13, false, [0.1], 'flowVeinS');
+    drops('vena_cava_inferior', 'venacava', venDrop, 0.13, false, [0.6], 'flowVeinI');
+  }
+
+  /* масштаб «на месте»: геометрия частей лежит в абсолютных координатах, поэтому
+     при s≠1 сдвигаем pos так, чтобы центр части остался на месте */
+  function makePin(centers) {
+    return function (rt, s) {
+      var c = centers[rt.def.id];
+      rt.scale[0] = s; rt.scale[1] = s; rt.scale[2] = s;
+      if (c) {
+        rt.pos[0] = c[0] * (1 - s); rt.pos[1] = c[1] * (1 - s); rt.pos[2] = c[2] * (1 - s);
+      }
+    };
+  }
+
+  /* один шаг декоративной капли */
+  function stepFlow(rt, time, rts) {
+    var def = rt.def, ownerVis = 1;
+    for (var j = 0; j < rts.length; j++) {
+      if (rts[j].def.id === def.flowOwner) { ownerVis = rts[j].visGoal; break; }
+    }
+    rt.visGoal = ownerVis > 0.5 ? 1 : 0;
+    var u = ((time * def.flowSpeed + def.flowPhase) % 1 + 1) % 1;
+    flowPoint(def.flowPath, u, rt.pos);
+    var fade = Math.min(1, Math.min(u, 1 - u) / 0.14);
+    var k = 0.4 + 0.6 * fade * fade * (3 - 2 * fade);
+    rt.scale[0] = k; rt.scale[1] = k; rt.scale[2] = k;
+  }
+
+  /* сосуды, мягко пульсирующие при выборе (п.66) */
+  var PULSE_IDS = { aorta: 1, carotids: 1, venacava: 1, arteries: 1, veins: 1, pulmonary: 1 };
+
 
   /* ---------- разбор GLB ---------- */
   function parseGLB(buf) {
@@ -237,6 +392,7 @@
   function buildBodyFromGLB(meshes) {
     var parts = [];
     var cBody = [0, 0.95, 0];
+    var centers = {}; /* центр каждой части — для масштабирования «на месте» */
     SPEC.forEach(function (sp) {
       var list = sp.meshes.filter(function (n) { return meshes[n]; });
       if (!list.length) return;
@@ -265,6 +421,7 @@
         }
       });
       var center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+      centers[sp.id] = center;
       /* якорь — у края детали, подальше от центра тела */
       var ax = center[0] + (center[0] >= 0 ? 1 : -1) * Math.max((max[0] - min[0]) / 2 * 0.55, 0.1);
       var az = center[2] + (center[2] >= 0 ? 1 : -1) * Math.max((max[2] - min[2]) / 2 * 0.55, 0.08);
@@ -291,19 +448,51 @@
       p.builder = { add: function () {}, append: function () {}, pos: raw.pos, nor: raw.nor, col: raw.col, idx: raw.idx };
       delete p.pos; delete p.nor; delete p.col; delete p.idx;
     });
+    /* п.65: декоративные капли кровотока по реальным осям крупных сосудов */
+    addFlowDrops(parts, meshes, centers);
+    var pin = makePin(centers);
     return {
       parts: parts,
       animate: function (rts, time) {
+        /* сердцебиение (уже было — не дублируем) + дыхание лёгких и пульс
+           выбранного сосуда в том же ритме (п.65, 66) */
         var c = (time * 1.15) % 1;
         var beat = Math.exp(-Math.pow((c - 0.1) / 0.085, 2)) + 0.55 * Math.exp(-Math.pow((c - 0.34) / 0.11, 2));
+        var breath = 0.5 - 0.5 * Math.cos(time * Math.PI * 2 / 4); /* вдох-выдох, цикл ~4 с */
+        var r = window.__bioRenderer;
+        var sel = (r && r.gl) ? r.selected : -1;
         for (var i = 0; i < rts.length; i++) {
-          if (rts[i].def.id === 'heart') {
-            var s = 1 + 0.028 * beat;
-            rts[i].scale[0] = s; rts[i].scale[1] = s; rts[i].scale[2] = s;
-          }
+          var rt = rts[i], id = rt.def.id;
+          if (rt.def.flowPath) { stepFlow(rt, time, rts); continue; }
+          if (id === 'heart') pin(rt, 1 + 0.028 * beat);
+          else if (id === 'lungs') pin(rt, 1 + 0.035 * breath);
+          else if (PULSE_IDS[id]) pin(rt, rt.index === sel ? 1 + 0.007 * beat : 1);
         }
       }
     };
+  }
+
+  /* п.83: загрузка GLB с процентами — ReadableStream, считаем байты против Content-Length */
+  function fetchGLB(onState) {
+    return fetch('assets/anatomy-male.glb').then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var total = Number(r.headers.get('Content-Length')) || 0;
+      if (!r.body || typeof r.body.getReader !== 'function') return r.arrayBuffer();
+      var reader = r.body.getReader(), chunks = [], loaded = 0;
+      function pump() {
+        return reader.read().then(function (res) {
+          if (res.done) {
+            var out = new Uint8Array(loaded), off = 0;
+            for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+            return out.buffer;
+          }
+          chunks.push(res.value); loaded += res.value.length;
+          onState && onState('fetch', total ? Math.round(loaded / total * 100) : -1, loaded);
+          return pump();
+        });
+      }
+      return pump();
+    });
   }
 
   /* ---------- публичный ленивый загрузчик ---------- */
@@ -314,11 +503,11 @@
     if (!window.MeshoptDecoder || typeof window.MeshoptDecoder.decodeGltfBuffer !== 'function') {
       onState && onState('fail'); return;
     }
-    onState && onState('fetch');
+    onState && onState('fetch', 0, 0);
     window.MeshoptDecoder.ready.then(function () {
-      onState && onState('fetch');
-      return fetch('assets/anatomy-male.glb');
-    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      onState && onState('fetch', 0, 0);
+      return fetchGLB(onState);
+    })
       .then(function (buf) {
         onState && onState('decode');
         /* отдадим поток декодирования через setTimeout, чтобы не морозить интерфейс */

@@ -196,6 +196,11 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/></svg>
                 <span>Подписи</span>
               </button>
+              <span class="label-size" id="labelSize" role="group" aria-label="Размер подписей">
+                <button type="button" data-ls="0.85" aria-label="Мелкие подписи" data-tip="Мелкие">А−</button>
+                <button type="button" data-ls="1" aria-label="Обычные подписи" data-tip="Обычные">А</button>
+                <button type="button" data-ls="1.3" aria-label="Крупные подписи" data-tip="Крупные">А+</button>
+              </span>
               <button type="button" class="tool-btn is-on" id="btnRotate" aria-pressed="true" title="Автоматическое вращение">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12a9 9 0 11-2.6-6.4M21 3v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span>Вращение</span>
@@ -232,6 +237,10 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4a1 1 0 01-1-1v-3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path class="snd-waves" d="M15.5 9a4.2 4.2 0 010 6M18 6.8a7.6 7.6 0 010 10.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                 <span>Звук</span>
               </button>
+              <button type="button" class="tool-btn" id="btnEcg" title="ЭКГ-кривая в ритме сердца" data-tip="ЭКГ" aria-pressed="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12h4l2-5 3 10 2.5-7 1.8 4H22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>ЭКГ</span>
+              </button>
               <button type="button" class="tool-btn" id="btnReset" title="Сбросить ракурс">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/></svg>
                 <span>Сброс</span>
@@ -262,6 +271,26 @@
               <button type="button" id="zoomOut" aria-label="Отдалить" data-tip="Отдалить">−</button>
             </div>
             <div class="stage-hint" id="stageHint">Тяни — вращать · нажми на часть — расскажем, что это</div>
+            <img class="iso-thumb" id="isoThumb" alt="Кадр до изоляции — клик вернёт полную модель" title="Вернуть полную модель" hidden>
+            <canvas class="ecg-canvas" id="ecgCanvas" hidden aria-label="ЭКГ-кривая"></canvas>
+            <div class="struct-drawer" id="structDrawer" hidden aria-hidden="true" aria-label="Все структуры модели">
+              <div class="sd-head">
+                <b>Все структуры</b>
+                <span class="sd-count" id="sdCount"></span>
+                <button type="button" class="sd-close" id="sdClose" aria-label="Закрыть панель">✕</button>
+              </div>
+              <label class="sd-search" aria-label="Поиск по всем структурам">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <input type="search" id="sdSearch" placeholder="Найти среди всех…" autocomplete="off">
+              </label>
+              <div class="sd-tabs" id="sdTabs" role="tablist">
+                <button type="button" data-tab="all" class="is-on" aria-selected="true">Все</button>
+                <button type="button" data-tab="fav" aria-selected="false">★ Избранное</button>
+                <button type="button" data-tab="hist" aria-selected="false">История</button>
+                <button type="button" data-tab="quiz" aria-selected="false">Тест</button>
+              </div>
+              <div class="sd-body" id="sdBody"></div>
+            </div>
           </div>
 
           <div class="compare-pane" id="comparePane" hidden>
