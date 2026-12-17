@@ -2996,3 +2996,124 @@ a, button, input, select, textarea, [role='button'] {
   .lesson-head { padding-left: 14px; padding-right: 14px; }
   .lesson-body { padding-left: 14px; padding-right: 14px; }
 }
+
+/* ================= волна 13: контент (пп. 203–218) ================= */
+
+/* п.218: источник в карточке факта */
+.fact-src { display: block; margin-top: 10px; font-size: var(--fs-11, 11px); color: var(--muted); opacity: .75; }
+
+/* п.205: фильтр фактов по категориям */
+.fact-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.fact-filters .cat-chip i { font-style: normal; opacity: .6; font-weight: 600; margin-left: 2px; }
+
+/* подзаголовки блоков внутри раздела «Факты» */
+.section-subhead { margin: 34px 0 16px; }
+.section-subhead h3 { margin: 0 0 4px; font-size: var(--fs-22, 22px); font-weight: 800; letter-spacing: -.014em; }
+.section-subhead p { margin: 0; font-size: var(--fs-14); color: var(--muted); }
+
+/* п.214: истории открытий */
+.discoveries-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.disc-card {
+  position: relative; padding: 20px 20px 22px; border-radius: var(--r-lg); overflow: hidden;
+  background: var(--card-grad); border: 1px solid var(--line);
+  transition: transform var(--t) var(--ease), border-color var(--t) var(--ease);
+}
+.disc-card::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background: linear-gradient(90deg, var(--fc, #c084fc), transparent 80%); }
+.disc-card:hover { transform: translateY(-2px); border-color: rgba(var(--ink-rgb), .13); box-shadow: var(--shadow-md); }
+.disc-head { display: flex; align-items: baseline; gap: 10px; }
+.disc-year {
+  flex: none; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--fc, #c084fc) 14%, transparent);
+  color: var(--fc, #c084fc); font-size: var(--fs-12); font-weight: 800;
+}
+.disc-card h3 { margin: 0; font-size: var(--fs-17, 17px); font-weight: 800; letter-spacing: -.012em; }
+.disc-who { display: block; margin-top: 6px; font-size: var(--fs-12); font-weight: 700; color: var(--muted); }
+.disc-card p { margin: 10px 0 0; font-size: var(--fs-14); line-height: var(--lh-base); color: var(--text-soft); }
+
+/* п.216: календарь научных дат */
+.calendar-body { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+.cal-nearest {
+  position: relative; overflow: hidden; padding: 20px 22px; border-radius: var(--r-lg);
+  background: var(--card-grad); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.cal-nearest::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--fc, #4a72d9), var(--cyan), transparent 90%); }
+.cal-kicker {
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  background: var(--accent-tint); color: var(--accent-deep);
+  font-size: var(--fs-12); font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+}
+[data-theme='dark'] .cal-kicker { color: var(--cyan); }
+.cal-nearest b { display: block; margin-top: 10px; font-size: var(--fs-18); font-weight: 800; letter-spacing: -.012em; }
+.cal-when { display: block; margin-top: 2px; font-size: var(--fs-13); font-weight: 700; color: var(--fc, #4a72d9); }
+.cal-nearest p { margin: 10px 0 0; font-size: var(--fs-14); line-height: var(--lh-base); color: var(--text-soft); }
+.cal-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.cal-item {
+  display: flex; gap: 12px; padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--card-grad); border: 1px solid var(--line);
+}
+.cal-date { flex: none; min-width: 44px; font-size: var(--fs-12); font-weight: 800; color: var(--fc, #4a72d9); text-transform: uppercase; letter-spacing: .04em; }
+.cal-item b { display: block; font-size: var(--fs-14); font-weight: 800; }
+.cal-item p { margin: 3px 0 0; font-size: var(--fs-12); line-height: var(--lh-snug); color: var(--muted); }
+
+/* п.217: цитаты учёных */
+.quotes-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.quote-day {
+  position: relative; overflow: hidden; padding: 22px 24px; border-radius: var(--r-lg);
+  background: var(--card-grad); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.quote-day::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--fc, #8b7cf6), transparent 90%); }
+.quote-day blockquote { margin: 12px 0 10px; font-size: var(--fs-18); font-weight: 700; line-height: var(--lh-base); letter-spacing: -.01em; }
+.quote-author { display: block; font-size: var(--fs-13); font-weight: 800; color: var(--fc, #8b7cf6); }
+.quote-note { margin: 10px 0 0; font-size: var(--fs-13); line-height: var(--lh-snug); color: var(--muted); }
+.quote-list { display: grid; gap: 8px; }
+.quote-item { padding: 12px 16px; border-radius: var(--r-md); background: var(--card-grad); border: 1px solid var(--line); }
+.quote-item blockquote { margin: 0 0 4px; font-size: var(--fs-14); font-weight: 600; line-height: var(--lh-snug); }
+.quote-item .quote-author { font-size: var(--fs-12); }
+
+/* пп.204–206: экскурсии — Генетика / Экология / Эволюция */
+.excursions-section .human-tabs { margin-bottom: 18px; }
+.exc-panel {
+  max-width: 860px; padding: 26px 28px; border-radius: var(--r-lg);
+  background: var(--card-grad); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.exc-head h3 { margin: 0 0 6px; font-size: var(--fs-24, 24px); font-weight: 800; letter-spacing: -.016em; color: var(--fc, var(--ink)); }
+.exc-lead { margin: 0 0 16px; font-size: var(--fs-15, 15px); font-weight: 600; color: var(--text-soft); }
+.exc-intro p { margin: 0 0 12px; font-size: var(--fs-15, 15px); line-height: var(--lh-base); color: var(--text-soft); }
+.exc-fact {
+  margin-top: 16px; padding: 12px 16px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--fc, #c084fc) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fc, #c084fc) 25%, transparent);
+  font-size: var(--fs-14);
+}
+.exc-fact b { margin-right: 8px; }
+.exc-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 20px; }
+.exc-block { margin-top: 14px; }
+.exc-block > b { display: block; margin-bottom: 8px; font-size: var(--fs-13); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.exc-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* п.215: как учиться */
+.howto-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.howto-card {
+  position: relative; padding: 22px 22px 20px; border-radius: var(--r-lg); overflow: hidden;
+  background: var(--card-grad); border: 1px solid var(--line);
+  transition: transform var(--t) var(--ease), border-color var(--t) var(--ease);
+}
+.howto-card::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background: linear-gradient(90deg, var(--fc, #5b8def), transparent 80%); }
+.howto-card:hover { transform: translateY(-2px); border-color: rgba(var(--ink-rgb), .13); box-shadow: var(--shadow-md); }
+.howto-card h3 { margin: 0 0 8px; font-size: var(--fs-17, 17px); font-weight: 800; letter-spacing: -.012em; }
+.howto-card p { margin: 0 0 12px; font-size: var(--fs-14); line-height: var(--lh-base); color: var(--text-soft); }
+.howto-link { display: inline-block; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--fc, #5b8def) 12%, transparent); color: var(--fc, #5b8def); font-size: var(--fs-12); font-weight: 700; }
+.howto-plan {
+  margin-top: 18px; padding: 20px 24px; border-radius: var(--r-lg);
+  background: var(--card-grad); border: 1px solid var(--line);
+}
+.howto-plan h3 { margin: 0 0 12px; font-size: var(--fs-17, 17px); font-weight: 800; }
+.howto-plan ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.howto-plan li { font-size: var(--fs-14); line-height: var(--lh-base); color: var(--text-soft); }
+
+/* мобильная вёрстка новых блоков */
+@media (max-width: 900px) {
+  .discoveries-grid, .howto-grid, .quotes-body { grid-template-columns: 1fr; }
+  .calendar-body { grid-template-columns: 1fr; }
+  .cal-list { grid-template-columns: 1fr; }
+}

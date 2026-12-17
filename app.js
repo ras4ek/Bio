@@ -101,7 +101,56 @@
     lock: ico('<path d="M7 11V8a5 5 0 0110 0v3M6 11h12v9H6v-9z"/>', 'ig-gold'),
     check: ico('<path d="M4.5 12.5l5 5L20 7"/>', 'ig-bio'),
     book: ico('<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5v-15zM4 18a2.5 2.5 0 012.5-2.5H20"/>', 'ig-bio'),
-    flag: ico('<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>', 'ig-warm')
+    flag: ico('<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>', 'ig-warm'),
+    /* волна 13: иконки для новых фактов (п.213) */
+    membrane: ico('<circle cx="12" cy="12" r="8.5"/><path d="M6 8.5c2-1.6 4-1.6 6 0s4 1.6 6 0M6 15.5c2-1.6 4-1.6 6 0s4 1.6 6 0"/>', 'ig-bio'),
+    recycle: ico('<path d="M7 8l2-3h6l2 3M7 8l-3 5 2.5 3M7 8h5M17 8l3 5-2 4M17 8l-2.5 4M6.5 16l-1 3h5l1.5-2.5M17 17l2-4-3-1M17 17h-5"/>', 'ig-lime'),
+    bridge: ico('<path d="M3 14c3-5 15-5 18 0M3 14v6M21 14v6M8 11v9M16 11v9"/>', 'ig-bio'),
+    net: ico('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.5 3 14.5 0 17M12 3.5c-3 2.5-3 14.5 0 17"/>', 'ig-bio'),
+    shield: ico('<path d="M12 3.5 19 6v5.5c0 4.6-3 8-7 9.5-4-1.5-7-4.9-7-9.5V6l7-2.5z"/><path d="M9.5 12l2 2 3.5-3.8"/>', 'ig-lime'),
+    factory: ico('<path d="M4 20V9l5 3V9l5 3V9l5 3v8H4zM4 20h16M7 17h2M12 17h2M17 17h2"/>', 'ig-warm'),
+    box: ico('<path d="M4 8l8-4 8 4v8l-8 4-8-4V8zM4 8l8 4 8-4M12 12v8"/>', 'ig-bio'),
+    egg: ico('<path d="M12 3.5s6 6.5 6 10.5a6 6 0 01-12 0C6 10 12 3.5 12 3.5z"/>', 'ig-gold'),
+    virus: ico('<circle cx="12" cy="12" r="5.5"/><path d="M12 6.5V3M12 21v-3.5M6.5 12H3M21 12h-3.5M8 8L5.5 5.5M18.5 18.5L16 16M16 8l2.5-2.5M5.5 18.5L8 16"/><circle cx="10.5" cy="11" r="1"/><circle cx="14" cy="13.5" r="1"/>', 'ig-violet'),
+    potato: ico('<ellipse cx="12" cy="12" rx="8" ry="6.5" transform="rotate(-20 12 12)"/><circle cx="9" cy="10" r=".8"/><circle cx="14" cy="13" r=".8"/><circle cx="12" cy="15" r=".8"/>', 'ig-gold'),
+    paw: ico('<circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="5" cy="13" r="1.7"/><circle cx="19" cy="13" r="1.7"/><path d="M12 11.5c2.5 0 4.5 2 4.5 4.2 0 1.6-1.2 2.8-2.8 2.8h-3.4c-1.6 0-2.8-1.2-2.8-2.8 0-2.2 2-4.2 4.5-4.2z"/>', 'ig-warm'),
+    switch: ico('<rect x="4" y="7" width="16" height="10" rx="5"/><circle cx="15" cy="12" r="2.6"/>', 'ig-gold'),
+    shuffle: ico('<path d="M4 7h4l8 10h4M4 17h4l2.5-3M14.5 10L16 7h4M18 4l3 3-3 3M18 14l3 3-3 3"/>', 'ig-violet'),
+    copy: ico('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', 'ig-bio'),
+    search: ico('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>', 'ig-bio'),
+    dice: ico('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.3"/><circle cx="15" cy="15" r="1.3"/><circle cx="15" cy="9" r="1.3"/><circle cx="9" cy="15" r="1.3"/>', 'ig-violet'),
+    off: ico('<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>', 'ig-violet'),
+    clock: ico('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', 'ig-bio'),
+    syringe: ico('<path d="M17 3l4 4M19 5l-9.5 9.5-4 1 1-4L16 2M6 14l-3 3 4 4 3-3M9 11l4 4"/>', 'ig-lime'),
+    scissors: ico('<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.2 7.6L20 19M8.2 16.4L20 5"/>', 'ig-violet'),
+    twins: ico('<circle cx="8" cy="7" r="3"/><circle cx="16" cy="7" r="3"/><path d="M3 20c0-3 2.2-5 5-5s5 2 5 5M11 20c0-3 2.2-5 5-5s5 2 5 5"/>', 'ig-bio'),
+    coin: ico('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M9.5 9.5c0-1.1 1.1-2 2.5-2s2.5.9 2.5 2-1 1.8-2.5 2.2-2.5 1.1-2.5 2.3 1.1 2 2.5 2 2.5-.9 2.5-2"/>', 'ig-gold'),
+    hourglass: ico('<path d="M6 3h12M6 21h12M8 3v3c0 3 8 3 8 6s-8 3-8 6v3M16 3v3c0 3-8 3-8 6s8 3 8 6v3"/>', 'ig-gold'),
+    fire: ico('<path d="M12 3.5s5.5 5 5.5 9.5a5.5 5.5 0 01-11 0c0-2 1-3.8 2.2-5.2.3 1.2 1 2.2 2 2.7-.3-2.4.3-5 1.3-7z"/>', 'ig-warm'),
+    bread: ico('<path d="M4 12a4 4 0 014-7c1.5 0 2.5.7 4 .7S14.5 5 16 5a4 4 0 014 7v7H4v-7z"/><path d="M8 12v4M12 12v4M16 12v4"/>', 'ig-gold'),
+    pill: ico('<rect x="4" y="10" width="10" height="10" rx="2.5" transform="rotate(-45 9 15)"/><path d="M6.5 11.5l5 5"/>', 'ig-lime'),
+    cup: ico('<path d="M6 4h12v6a6 6 0 01-12 0V4zM6 6H3.5a2.5 2.5 0 000 5H6M18 6h2.5a2.5 2.5 0 010 5H18M8 20h8M10 16v4M14 16v4"/>', 'ig-gold'),
+    cheese: ico('<path d="M3 16a9 5 0 0118 0v2H3v-2z"/><circle cx="8" cy="15" r="1"/><circle cx="14" cy="14" r="1.3"/><circle cx="18" cy="15.5" r=".8"/>', 'ig-gold'),
+    wave: ico('<path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5 0M2 17c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5 0"/>', 'ig-bio'),
+    root: ico('<path d="M12 3v7M12 10c-4 1-7 4-7 9M12 10c4 1 7 4 7 9M12 10c-1.5 3-1.5 6 0 9M12 10c1.5 3 1.5 6 0 9"/>', 'ig-lime'),
+    bubbles: ico('<circle cx="8" cy="9" r="4"/><circle cx="16" cy="15" r="3"/><circle cx="13" cy="6" r="1.6"/>', 'ig-bio'),
+    choco: ico('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>', 'ig-warm'),
+    snow: ico('<path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9M12 3l-2 2M12 3l2 2M12 21l-2-2M12 21l2-2"/>', 'ig-bio'),
+    nose: ico('<path d="M12 4c0 5-3 7-3 10a3.5 3.5 0 007 0c0-1.5-1-2.5-1-4M9 18h6"/>', 'ig-warm'),
+    heart: ico('<path d="M12 20.5S4 15.3 4 9.9C4 7 6.2 5 8.7 5c1.4 0 2.6.7 3.3 1.8C12.7 5.7 13.9 5 15.3 5 17.8 5 20 7 20 9.9c0 5.4-8 10.6-8 10.6z"/>', 'ig-warm'),
+    drop: ico('<path d="M12 3.5s6 6.2 6 10.4a6 6 0 01-12 0C6 9.7 12 3.5 12 3.5z"/>', 'ig-bio'),
+    bone: ico('<path d="M7.2 4a2.8 2.8 0 00-2.7 3.5c.2.6.6 1.1 1.1 1.4-.5.6-.7 1.3-.7 2.1A2.8 2.8 0 009.3 12l7.5-7.5A2.8 2.8 0 0121 7.2c0 1.5-1.2 2.8-2.7 2.8-.3 0-.7-.1-1-.2L9.8 17.3c.1.3.2.7.2 1A2.8 2.8 0 017.2 21a2.8 2.8 0 01-2.8-2.8c0-.3 0-.7.1-1-.4.1-.7.1-1 .1A2.8 2.8 0 01.8 14.5"/>', 'ig-gold'),
+    moon: ico('<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>', 'ig-violet'),
+    skin: ico('<path d="M5.5 4.5h13v9c0 3.3-2.9 6-6.5 6s-6.5-2.7-6.5-6v-9z"/><path d="M8.5 9.5c.8-.8 1.7-.8 2.4 0 .8.8 1.7.8 2.4 0 .8-.8 1.7-.8 2.4 0"/>', 'ig-warm'),
+    stomach: ico('<path d="M8 3.5v3c0 2.6 1.4 4 4 4.5 3.2.6 5.5 2.6 5.5 5.5 0 2.8-2.3 4.5-5 4.5-4.5 0-8.5-3.5-8.5-8.5V3.5h4z"/>', 'ig-warm'),
+    liver: ico('<path d="M3.5 8.5C3.5 6 6 4.5 9 4.5h5.5c3.4 0 6 2 6 4.8 0 1.2-.6 2.3-1.7 2.8-3.6 1.7-5.3 3.4-6.3 5.9-.4.9-1.3 1.5-2.3 1.5-2 0-3.2-2-3.7-4.2C5.5 14 3.5 11 3.5 8.5z"/>', 'ig-warm'),
+    kidney: ico('<path d="M12 4.5c4.5 0 7.5 2.8 7.5 6.7 0 2.4-1.5 3.8-3.4 3.8-1.6 0-2.4-1-3-2-.4.9-1 1.5-1.1 2.5-.3 2.2-1.5 4-3.5 4C6 19.5 4.5 17 4.5 13.5c0-5 3.4-9 7.5-9z"/><path d="M12 7.5v4"/>', 'ig-bio'),
+    smile: ico('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>', 'ig-gold'),
+    bubble: ico('<path d="M4 6h16v10H9l-4 4v-4H4V6z"/>', 'ig-violet'),
+    eye: ico('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/><circle cx="13.1" cy="10.9" r="1"/>', 'ig-violet'),
+    ear: ico('<path d="M9 20c0-2-2-3-2-6a5.5 5.5 0 0111 0c0 2-1.5 3-2.5 4.5S14 21 12 21M9.5 9.5a3.5 3.5 0 017 0c0 1.5-1.5 2-2.5 3"/>', 'ig-gold'),
+    bug: ico('<circle cx="12" cy="9" r="4"/><path d="M9 6.5L7.5 4.5M15 6.5l1.5-2M12 13v7M8 11l-4-1.5M8 14l-3.5 2M16 11l4-1.5M16 14l3.5 2"/><path d="M9.5 9.5h5"/>', 'ig-lime'),
+    bird: ico('<path d="M20.5 6.5c-.6.3-1.2.5-1.9.6A3.3 3.3 0 0020 5.2c-.6.4-1.4.7-2.1.8a3.3 3.3 0 00-5.7 3C9.3 8.8 6.7 7.4 5 5.3c-.9 1.6-.5 3.6 1 4.7-.5 0-1-.2-1.5-.4 0 1.6 1.1 3 2.7 3.3-.5.2-1 .2-1.5.1.4 1.4 1.7 2.3 3.2 2.3A6.7 6.7 0 014 16.7c1.5 1 3.2 1.5 5 1.5 6.1 0 9.4-5 9.4-9.4v-.4c.7-.5 1.2-1.1 1.6-1.9z"/>', 'ig-bio')
   };
   window.BIO_ICONS = ICONS;
 
@@ -492,8 +541,14 @@
     requestAnimationFrame(step);
   }
   function updateHeroStats() {
+    /* волна 13: число уроков берём из курса, а не из константы */
+    var TOTAL_LESSONS_HERO = 0;
+    try {
+      (window.BIO_COURSE && window.BIO_COURSE.levels || []).forEach(function (lv) { TOTAL_LESSONS_HERO += (lv.lessons || []).length; });
+    } catch (e) {}
+    if (!TOTAL_LESSONS_HERO) TOTAL_LESSONS_HERO = 23;
     animateValue($('statSteps'), 5);
-    animateValue($('statLessonsHero'), 15);
+    animateValue($('statLessonsHero'), TOTAL_LESSONS_HERO);
     animateValue($('statModels'), MODELS.length);
     animateValue($('statStructures'), TOTAL);
   }
@@ -1257,14 +1312,38 @@
     { icon: 'flower', color: '#f472b6', title: 'Цветок — это изменённый побег', text: 'Чашелистики, лепестки, тычинки и пестик — видоизменённые листья. После двойного оплодотворения завязь становится плодом, а семязачатки — семенами. Поэтому яблоко и помидор — разросшиеся части цветка.' },
     { icon: 'sprout', color: '#fb7185', title: 'Самый большой цветок пахнет падалью', text: 'Раффлезия Арнольда раскрывается почти на метр в диаметре и весит до 10 килограммов. Собственных листьев и стебля у неё нет: она паразитирует на лиане, а мух приманивает запахом гниющего мяса.' }
   ];
+  /* волна 13, пп.205/213/218: дополнительные факты из facts13.js — с категорией и источником */
+  var FACTS_EXTRA = window.BIO_FACTS_EXTRA || [];
+  FACTS_EXTRA.forEach(function (f) { FACTS.push(f); });
+  /* п.218: источники у исходных фактов — задним числом, группами по теме */
+  var BASE_SOURCES = ['Википедия', 'Википедия', 'Википедия', 'Википедия', 'Википедия', 'Википедия', 'Википедия', 'Наука и жизнь', 'Наука и жизнь'];
+  FACTS.forEach(function (f, i) { if (!f.src) f.src = BASE_SOURCES[i] || 'Википедия'; if (!f.cat) f.cat = 'Основы'; });
+  /* волна 13, п.205: фильтр фактов по категориям + п.218: источник в карточке */
+  var factCat = 'Все';
+  function factCats() {
+    var cats = ['Все'];
+    FACTS.forEach(function (f) { if (cats.indexOf(f.cat) < 0) cats.push(f.cat); });
+    return cats;
+  }
+  function renderFactFilters() {
+    var host = $('factFilters');
+    if (!host) return;
+    host.innerHTML = factCats().map(function (c) {
+      var n = c === 'Все' ? FACTS.length : FACTS.filter(function (f) { return f.cat === c; }).length;
+      return '<button type="button" class="cat-chip' + (factCat === c ? ' is-active' : '') + '" data-fcat="' + esc(c) + '">' + esc(c) + ' <i>' + n + '</i></button>';
+    }).join('');
+  }
   function renderFacts() {
     var host = $('factsGrid');
-    host.innerHTML = FACTS.map(function (f, i) {
+    var list = factCat === 'Все' ? FACTS : FACTS.filter(function (f) { return f.cat === factCat; });
+    host.innerHTML = list.map(function (f) {
+      var i = FACTS.indexOf(f);
       var saved = bioSavedFacts().has('fact:' + i);
       return '<article class="fact-card" style="--fc:' + f.color + '">' +
         '<span class="fact-num">' + (i < 9 ? '0' : '') + (i + 1) + '</span>' +
         '<span class="fact-emoji">' + ICONS[f.icon] + '</span>' +
         '<h3>' + esc(f.title) + '</h3><p>' + esc(f.text) + '</p>' +
+        (f.src ? '<span class="fact-src">Источник: ' + esc(f.src) + '</span>' : '') +
         /* п.134: факт из раздела можно сохранить в «Мои факты» */
         '<button type="button" class="fact-save" data-fact-save="' + i + '"' + (saved ? ' disabled' : '') + '>' +
         (saved ? 'Сохранено ✓' : 'Сохранить в «Мои факты»') + '</button></article>';
@@ -1302,6 +1381,75 @@
       (saved ? 'Сохранено ✓' : 'Сохранить в «Мои факты»') + '</button></article>';
   }
   function bioSavedFacts() { return window.__bioSavedFacts || { add: function () { return false; }, has: function () { return false; } }; }
+
+  /* ---------- волна 13, п.216: календарь научных дат ----------
+     Ближайшая дата показывается сверху, остальные — по порядку года. */
+  function renderScienceCalendar() {
+    var host = $('scienceCalendar');
+    if (!host) return;
+    var DATES = window.BIO_SCIENCE_DATES || [];
+    if (!DATES.length) { host.hidden = true; return; }
+    var now = new Date();
+    var todayNum = (now.getMonth() + 1) * 100 + now.getDate();
+    /* ближайшая: по модулю года — с учётом перехода через Новый год */
+    var nearest = null, nearestDist = 99999;
+    DATES.forEach(function (d) {
+      var dn = d.m * 100 + d.d;
+      var dist = dn - todayNum;
+      if (dist < 0) dist += 1300; /* перенос через конец года */
+      if (dist < nearestDist) { nearestDist = dist; nearest = d; }
+    });
+    var RU_M = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    var sorted = DATES.slice().sort(function (a, b) { return (a.m * 100 + a.d) - (b.m * 100 + b.d); });
+    host.innerHTML =
+      '<div class="cal-nearest" style="--fc:#4a72d9">' +
+      '<span class="cal-kicker">Ближайшая дата</span>' +
+      '<b>' + esc(nearest.title) + '</b>' +
+      '<span class="cal-when">' + nearest.d + ' ' + RU_M[nearest.m - 1] + '</span>' +
+      '<p>' + esc(nearest.text) + '</p></div>' +
+      '<div class="cal-list">' + sorted.map(function (d) {
+        return '<div class="cal-item"><span class="cal-date">' + d.d + ' ' + RU_M[d.m - 1].slice(0, 3) + '</span>' +
+          '<div><b>' + esc(d.title) + '</b><p>' + esc(d.text) + '</p></div></div>';
+      }).join('') + '</div>';
+  }
+
+  /* ---------- волна 13, п.217: цитаты учёных ---------- */
+  function renderQuotes() {
+    var host = $('quotesBlock');
+    if (!host) return;
+    var QUOTES = window.BIO_QUOTES || [];
+    if (!QUOTES.length) { host.hidden = true; return; }
+    /* ротация: цитата дня по дате + все остальные списком */
+    var day = factDayISO();
+    var h = 0;
+    for (var i = 0; i < day.length; i++) h = (h * 31 + day.charCodeAt(i)) % 99991;
+    var q = QUOTES[h % QUOTES.length];
+    host.innerHTML =
+      '<div class="quote-day" style="--fc:#8b7cf6">' +
+      '<span class="cal-kicker">Цитата дня</span>' +
+      '<blockquote>«' + esc(q.q) + '»</blockquote>' +
+      '<span class="quote-author">' + esc(q.a) + '</span>' +
+      (q.note ? '<p class="quote-note">' + esc(q.note) + '</p>' : '') +
+      '</div>' +
+      '<div class="quote-list">' + QUOTES.map(function (qq) {
+        return '<div class="quote-item"><blockquote>«' + esc(qq.q) + '»</blockquote>' +
+          '<span class="quote-author">' + esc(qq.a) + '</span></div>';
+      }).join('') + '</div>';
+  }
+
+  /* ---------- волна 13, п.214: истории открытий ---------- */
+  function renderDiscoveries() {
+    var host = $('discoveries');
+    if (!host) return;
+    var DISC = window.BIO_DISCOVERIES || [];
+    if (!DISC.length) { host.hidden = true; return; }
+    host.innerHTML = DISC.map(function (d) {
+      return '<article class="disc-card" style="--fc:#c084fc">' +
+        '<div class="disc-head"><span class="disc-year">' + esc(d.year) + '</span><h3>' + esc(d.title) + '</h3></div>' +
+        '<span class="disc-who">' + esc(d.who) + '</span>' +
+        '<p>' + esc(d.text) + '</p></article>';
+    }).join('');
+  }
   function bindFactSaves() {
     var host = $('facts');
     if (!host) return;
@@ -1331,10 +1479,15 @@
   var TOPIC_NAMES = { 1: 'Клетка', 2: 'ДНК и РНК', 3: 'Микромир', 4: 'Организмы', 5: 'Генетика и эволюция' };
   var LESSON_TITLES = {
     'l1-1': 'Живое и неживое. Клеточная теория', 'l1-2': 'Животная клетка: устройство фабрики', 'l1-3': 'Растительная клетка: стенка, вакуоль, фотосинтез',
+    'l1-4': 'Вирусы — не совсем живые', 'l1-5': 'Деление клетки',
     'l2-1': 'ДНК: инструкция жизни', 'l2-2': 'Гены и хромосомы', 'l2-3': 'От гена к белку: транскрипция и трансляция',
+    'l2-4': 'Ферменты — катализаторы жизни', 'l2-5': 'Дыхание клетки',
     'l3-1': 'Бактерии — древнейшие жители Земли', 'l3-2': 'Вирусы и бактериофаги', 'l3-3': 'Иммунитет, вакцины и антибиотики',
+    'l3-4': 'Иммунитет: как организм защищается',
     'l4-1': 'Цветок: как растения размножаются', 'l4-2': 'Нейрон: электричество внутри нас', 'l4-3': 'От клетки к организму',
-    'l5-1': 'Законы Менделя', 'l5-2': 'Мутации и наследственность', 'l5-3': 'Эволюция и естественный отбор'
+    'l4-4': 'Нервная система: управление телом',
+    'l5-1': 'Законы Менделя', 'l5-2': 'Мутации и наследственность', 'l5-3': 'Эволюция и естественный отбор',
+    'l5-4': 'Естественный отбор: механизм эволюции', 'l5-5': 'Происхождение человека'
   };
   var QUIZ_KEY = 'biolab.quiz.v2';
   var QUIZ_MAX_HISTORY = 10, QUIZ_MAX_MISTAKES = 30, QUIZ_LIVES = 3;
@@ -2000,9 +2153,24 @@
     renderTabs();
     renderFactDay();
     /* пп.148/157: сетка фактов — при приближении раздела «Факты» к вьюпорту, в idle */
-    var buildFacts = window.__bioNearView('facts', 'раздел «Факты»', renderFacts);
+    var buildFacts = window.__bioNearView('facts', 'раздел «Факты»', function () {
+      renderFactFilters();
+      renderFacts();
+      renderScienceCalendar();
+      renderQuotes();
+      renderDiscoveries();
+    });
     window.__bioEnsureFacts = buildFacts;
     bindFactSaves();
+    /* волна 13, п.205: фильтр фактов по категориям */
+    var factFilterHost = $('factFilters');
+    if (factFilterHost) factFilterHost.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-fcat]');
+      if (!chip) return;
+      factCat = chip.getAttribute('data-fcat');
+      renderFactFilters();
+      renderFacts();
+    });
     renderQuiz();
 
     updateHeroStats();

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbfcfe" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="БиоЛаб — курс биологии от нуля до профи: 5 ступеней, 15 уроков, 9 интерактивных 3D-моделей, тесты, словарь и тренировочный тест. Работает офлайн.">
+  <meta name="description" content="БиоЛаб — курс биологии от нуля до профи: 5 ступеней, 23 урока, 13 интерактивных 3D-моделей, тесты, словарь и тренировочный тест. Работает офлайн.">
   <title>БиоЛаб — биология от нуля до профи</title>
   <script>
     /* пп. 2–3: тема применяется до первой отрисовки, чтобы не мигать светлым */
@@ -149,10 +149,12 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <a href="#course">Курс<span class="nav-badge" id="navCourseBadge" hidden></span></a>
       <a href="#lab">3D-лаборатория</a>
       <a href="#human">Человек</a>
+      <a href="#excursions">Экскурсии</a>
       <a href="#animals">Животные<span class="nav-new">новое</span></a>
       <a href="#exam">Проверь себя</a>
       <a href="#glossary">Словарь</a>
       <a href="#facts">Факты</a>
+      <a href="#howto">Как учиться</a>
     </nav>
     <button type="button" class="theme-toggle search-toggle" id="searchToggle" data-tip="Поиск по сайту ( / )" aria-label="Поиск по сайту">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -208,8 +210,8 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
           <span class="orb-dot dot-d"></span>
           <span class="orb-dot dot-e"></span>
         </div>
-        <div class="float-chip chip-1"><span class="chip-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3c3 2.5 3 6.5 0 9s-3 6.5 0 9M16 3c-3 2.5-3 6.5 0 9s3 6.5 0 9M6.5 8h11M6.5 16h11" stroke="url(#chip-grad)" stroke-width="1.8" stroke-linecap="round"/><defs><linearGradient id="chip-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient></defs></svg></span> 15 уроков</div>
-        <div class="float-chip chip-2"><span class="chip-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4L12 3z" fill="url(#chip-grad2)"/><path d="M19 15l.9 2.3L22 18l-2.1.7L19 21l-.9-2.3L16 18l2.1-.7L19 15z" fill="url(#chip-grad2)" opacity=".7"/><defs><linearGradient id="chip-grad2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient></defs></svg></span> 9 моделей в 3D</div>
+        <div class="float-chip chip-1"><span class="chip-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3c3 2.5 3 6.5 0 9s-3 6.5 0 9M16 3c-3 2.5-3 6.5 0 9s3 6.5 0 9M6.5 8h11M6.5 16h11" stroke="url(#chip-grad)" stroke-width="1.8" stroke-linecap="round"/><defs><linearGradient id="chip-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient></defs></svg></span> 23 урока</div>
+        <div class="float-chip chip-2"><span class="chip-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4L12 3z" fill="url(#chip-grad2)"/><path d="M19 15l.9 2.3L22 18l-2.1.7L19 21l-.9-2.3L16 18l2.1-.7L19 15z" fill="url(#chip-grad2)" opacity=".7"/><defs><linearGradient id="chip-grad2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient></defs></svg></span> 13 моделей в 3D</div>
         <div class="float-chip chip-3"><span class="chip-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="url(#chip-grad3)" stroke-width="1.8"/><circle cx="12" cy="12" r="4.5" stroke="url(#chip-grad3)" stroke-width="1.8"/><circle cx="12" cy="12" r="1.4" fill="#7aa5f8"/><defs><linearGradient id="chip-grad3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient></defs></svg></span> Тренировочный тест</div>
       </div>
     </section>
@@ -259,9 +261,9 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
             <p id="courseHint">Начни с урока «Живое и неживое» — это займёт около 6 минут.</p>
             <button type="button" class="btn btn-primary dash-cta" id="continueCourse">Начать урок 1</button>
             <div class="dash-stats">
-              <div><b id="statLessons">0 / 15</b><span>уроков</span></div>
+              <div><b id="statLessons">0 / 23</b><span>уроков</span></div>
               <div><b id="statTests">0 / 5</b><span>тестов</span></div>
-              <div><b id="statLab">0 / 51</b><span>структур 3D</span></div>
+              <div><b id="statLab">0 / 110</b><span>структур 3D</span></div>
               <div><b id="statExam">—</b><span>финальный тест</span></div>
             </div>
           </div>
@@ -288,7 +290,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <nav class="crumbs" aria-label="Хлебные крошки"><a href="#top">Главная</a><span class="crumb-sep">/</span><span aria-current="page">3D-лаборатория</span></nav>
         <div class="eyebrow"><span class="eyebrow-dot"></span> 02 · 3D-лаборатория</div>
         <h2>Загляни внутрь <span class="grad-text">жизни</span></h2>
-        <p>Одиннадцать моделей: тело человека целиком — кости, органы и сосуды, — плюс сердце, глаз, клетки, ДНК и другие. Нажми на любую часть — карточка с описанием появится прямо на модели, а ползунок «Разобрать» разъедет части в стороны.</p>
+        <p>Тринадцать моделей: тело человека целиком — кости, органы и сосуды, — плюс сердце, лёгкие, почка, глаз, клетки, ДНК и другие. Нажми на любую часть — карточка с описанием появится прямо на модели, а ползунок «Разобрать» разъедет части в стороны.</p>
       </div>
 
       <div class="model-tabs-wrap">
@@ -539,6 +541,22 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <div id="animalsBody"></div>
     </section>
 
+    <!-- EXCURSIONS: ГЕНЕТИКА / ЭКОЛОГИЯ / ЭВОЛЮЦИЯ (волна 13, пп.204–206) -->
+    <section class="section human-section excursions-section" id="excursions">
+      <div class="section-head">
+        <nav class="crumbs" aria-label="Хлебные крошки"><a href="#top">Главная</a><span class="crumb-sep">/</span><span aria-current="page">Экскурсии</span></nav>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Экскурсии</div>
+        <h2>Три больших <span class="grad-text">путешествия</span></h2>
+        <p>Короткие экскурсии в Генетику, Экологию и Эволюцию — с ссылками на уроки, модели и тесты темы.</p>
+      </div>
+      <div class="human-tabs" role="tablist" aria-label="Экскурсии">
+        <button type="button" class="human-tab is-on" data-xtab="genetics" role="tab" aria-selected="true">Генетика</button>
+        <button type="button" class="human-tab" data-xtab="ecology" role="tab" aria-selected="false">Экология</button>
+        <button type="button" class="human-tab" data-xtab="evolution" role="tab" aria-selected="false">Эволюция</button>
+      </div>
+      <div id="excursionsBody"></div>
+    </section>
+
     <!-- QUICK QUIZ -->
     <section class="section quiz-section" id="quiz">
       <div class="section-head">
@@ -629,9 +647,80 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       </div>
       <!-- волна 8, п.133: факт дня -->
       <div class="fact-day" id="factDay"></div>
+      <!-- волна 13, п.205: фильтр фактов по категориям -->
+      <div class="fact-filters" id="factFilters" role="group" aria-label="Категории фактов"></div>
       <div class="facts-grid" id="factsGrid"></div>
       <!-- волна 5, п.96: факты, сохранённые из уроков -->
       <div class="saved-facts" id="savedFacts" hidden></div>
+
+      <!-- волна 13, п.214: истории открытий -->
+      <div class="discoveries-wrap" id="discoveriesWrap">
+        <div class="section-subhead">
+          <h3>Истории <span class="grad-text">открытий</span></h3>
+          <p>Как учёные делали главные открытия биологии — коротко и с интригой.</p>
+        </div>
+        <div class="discoveries-grid" id="discoveries"></div>
+      </div>
+
+      <!-- волна 13, п.216: календарь научных дат -->
+      <div class="calendar-wrap" id="calendarWrap">
+        <div class="section-subhead">
+          <h3>Календарь <span class="grad-text">научных дат</span></h3>
+          <p>Поводы вспомнить науку — ближайшая дата сверху.</p>
+        </div>
+        <div class="calendar-body" id="scienceCalendar"></div>
+      </div>
+
+      <!-- волна 13, п.217: цитаты учёных -->
+      <div class="quotes-wrap" id="quotesWrap">
+        <div class="section-subhead">
+          <h3>Голоса <span class="grad-text">учёных</span></h3>
+          <p>Слова тех, кто открыл для нас живой мир.</p>
+        </div>
+        <div class="quotes-body" id="quotesBlock"></div>
+      </div>
+    </section>
+
+    <!-- HOW TO LEARN (волна 13, п.215) -->
+    <section class="section howto-section" id="howto">
+      <div class="section-head">
+        <nav class="crumbs" aria-label="Хлебные крошки"><a href="#top">Главная</a><span class="crumb-sep">/</span><span aria-current="page">Как учиться</span></nav>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Метод</div>
+        <h2>Как учиться <span class="grad-text">эффективно</span></h2>
+        <p>Четыре приёма, подтверждённые исследованиями памяти, — и то, как применить их прямо в БиоЛабе.</p>
+      </div>
+      <div class="howto-grid">
+        <article class="howto-card" style="--fc:#5b8def">
+          <h3>Помодоро: 25 минут без телефона</h3>
+          <p>Поставь таймер на 25 минут и занимайся только одним уроком. Потом 5 минут отдыха. Четыре таких круга — и ступень пройдена. Мозгу проще держать внимание короткими отрезками, чем «сидеть над биологией весь вечер».</p>
+          <span class="howto-link">Подходит для: уроков курса</span>
+        </article>
+        <article class="howto-card" style="--fc:#c084fc">
+          <h3>Интервальные повторения</h3>
+          <p>Возвращайся к термину через день, потом через три, потом через неделю. Каждый раз, когда вспомнил «на грани забывания», — знание закрепляется прочнее. Карточки словаря в БиоЛабе сделаны для этого: открывай их между уроками.</p>
+          <span class="howto-link">Инструмент: «Карточки 🎴» в словаре</span>
+        </article>
+        <article class="howto-card" style="--fc:#4ade80">
+          <h3>Активное вспоминание</h3>
+          <p>Не перечитывай — вспоминай. Попытка достать ответ из памяти учит сильнее, чем повторное чтение. Тесты ступеней и тренировочный тест — это и есть тренировка вспоминания: ошибся — разбор тут же объяснит.</p>
+          <span class="howto-link">Инструмент: тесты ступеней и «Быстрая проверка»</span>
+        </article>
+        <article class="howto-card" style="--fc:#fbbf24">
+          <h3>Ошибки — это карта</h3>
+          <p>Неправильный ответ показывает, где пробел, а разбор — как закрыть его. В БиоЛабе ошибки собираются в «Тренировку ошибок»: вернись к ним через день — и они превратятся в выученное.</p>
+          <span class="howto-link">Инструмент: «Тренировка ошибок» в тесте</span>
+        </article>
+      </div>
+      <div class="howto-plan">
+        <h3>Готовый план на неделю</h3>
+        <ol>
+          <li><b>Пн–Вт:</b> один урок ступени в день (помодоро), после урока — 10 карточек словаря.</li>
+          <li><b>Ср:</b> повтори карточки всех пройденных уроков, пройди тренировочный тест по теме.</li>
+          <li><b>Чт–Пт:</b> следующие уроки ступени + карточки.</li>
+          <li><b>Сб:</b> тест ступени. Ошибки — в «Тренировку ошибок».</li>
+          <li><b>Вс:</b> отдых или факты и истории открытий — без обязательств.</li>
+        </ol>
+      </div>
     </section>
   </main>
 
@@ -659,8 +748,10 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <a href="#course">Курс</a>
         <a href="#lab">3D-лаборатория</a>
         <a href="#human">Человек</a>
+        <a href="#excursions">Экскурсии</a>
         <a href="#animals">Животные</a>
         <a href="#facts">Факты</a>
+        <a href="#howto">Как учиться</a>
       </nav>
       <nav class="footer-col" aria-label="Ступени курса">
         <h3>Ступени курса</h3>
@@ -682,6 +773,8 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <a href="#lab" data-model="virus">Бактериофаг</a>
         <a href="#lab" data-model="chloroplast">Хлоропласт</a>
         <a href="#lab" data-model="flower">Цветок</a>
+        <a href="#lab" data-model="lungs">Лёгкие</a>
+        <a href="#lab" data-model="kidney">Почка</a>
       </nav>
       <nav class="footer-col" aria-label="Проверка">
         <h3>Проверка</h3>
@@ -748,11 +841,13 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <a class="mm-link" href="#course">Курс<span class="nav-badge" id="mmCourseBadge" hidden></span></a>
       <a class="mm-link" href="#lab">3D-лаборатория</a>
       <a class="mm-link" href="#human">Человек</a>
+      <a class="mm-link" href="#excursions">Экскурсии</a>
       <a class="mm-link" href="#animals">Животные<span class="nav-new">новое</span></a>
       <a class="mm-link" href="#quiz">Быстрая проверка</a>
       <a class="mm-link" href="#exam">Проверь себя</a>
       <a class="mm-link" href="#glossary">Словарь</a>
       <a class="mm-link" href="#facts">Факты</a>
+      <a class="mm-link" href="#howto">Как учиться</a>
       <div class="mm-section-label">Недавние</div>
       <div class="mm-recent" id="mmRecent"></div>
     </nav>
@@ -812,9 +907,11 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
   <script src="course2.js"></script>
   <script src="glossary.js"></script>
   <script src="quizbank.js"></script>
+  <script src="facts13.js"></script>
   <script src="app.js"></script>
   <script src="learn.js"></script>
   <script src="human.js"></script>
+  <script src="excursions.js"></script>
   <script src="animals.js"></script>
   <script src="nav.js"></script>
 </body>

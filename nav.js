@@ -73,11 +73,13 @@
     { id: 'course', name: 'Курс' },
     { id: 'lab', name: '3D-лаборатория' },
     { id: 'human', name: 'Человек' },
+    { id: 'excursions', name: 'Экскурсии' },
     { id: 'animals', name: 'Животные' },
     { id: 'quiz', name: 'Быстрая проверка' },
     { id: 'exam', name: 'Проверь себя' },
     { id: 'glossary', name: 'Словарь' },
-    { id: 'facts', name: 'Факты' }
+    { id: 'facts', name: 'Факты' },
+    { id: 'howto', name: 'Как учиться' }
   ];
   function sectionName(id) {
     for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].id === id) return SECTIONS[i].name;

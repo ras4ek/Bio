@@ -1,10 +1,10 @@
 /* БиоЛаб — service worker: офлайн-режим.
    Три кэша (п.169/170):
-   • biolab-v21      — оболочка сайта: precache при установке + навигация;
-   • biolab-glb-v21  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
-   • biolab-rt-v21   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
+   • biolab-v22      — оболочка сайта: precache при установке + навигация;
+   • biolab-glb-v22  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
+   • biolab-rt-v22   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
    Активация удаляет кэши прошлых версий и сообщает странице об обновлении (п.162). */
-var VERSION = 'v21';
+var VERSION = 'v22';
 var CACHE = 'biolab-' + VERSION;
 var GLB_CACHE = 'biolab-glb-' + VERSION;
 var RT_CACHE = 'biolab-rt-' + VERSION;
@@ -24,6 +24,8 @@ var CORE = [
   'course2.js',
   'learn.js',
   'human.js',
+  'excursions.js',
+  'facts13.js',
   'glossary.js',
   'quizbank.js',
   'nav.js',
