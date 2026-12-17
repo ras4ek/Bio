@@ -1,10 +1,10 @@
 /* БиоЛаб — service worker: офлайн-режим.
    Три кэша (п.169/170):
-   • biolab-v19      — оболочка сайта: precache при установке + навигация;
-   • biolab-glb-v19  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
-   • biolab-rt-v19   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
+   • biolab-v20      — оболочка сайта: precache при установке + навигация;
+   • biolab-glb-v20  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
+   • biolab-rt-v20   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
    Активация удаляет кэши прошлых версий и сообщает странице об обновлении (п.162). */
-var VERSION = 'v19';
+var VERSION = 'v20';
 var CACHE = 'biolab-' + VERSION;
 var GLB_CACHE = 'biolab-glb-' + VERSION;
 var RT_CACHE = 'biolab-rt-' + VERSION;

@@ -2,15 +2,42 @@
 (function () {
   'use strict';
 
-  /* ---------- иконки систем (инлайн SVG с градиентами) ---------- */
-  var GID = 0;
+  /* ---------- иконки систем (инлайн SVG с градиентами) ----------
+     п.184: градиенты получают детерминированный id по паре цветов и
+     регистрируются один раз в общем скрытом SVG — одна и та же иконка
+     может попадать в DOM несколько раз, дублировать defs в ней нельзя. */
+  var GRADS = {};
   function svg(paths, c1, c2, size) {
-    var id = 'hg' + (++GID);
+    var id = 'hg-' + c1.slice(1) + '-' + c2.slice(1);
+    GRADS[id] = [c1, c2];
     return '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
       paths.replace(/\{g\}/g, 'url(#' + id + ')') + '</svg>';
   }
+  /* вставить общий скрытый SVG со всеми градиентами иконок */
+  function mountGrads() {
+    if (!document.body || !Object.keys(GRADS).length) return;
+    var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svgEl.setAttribute('width', '0');
+    svgEl.setAttribute('height', '0');
+    svgEl.setAttribute('aria-hidden', 'true');
+    svgEl.style.position = 'absolute';
+    var defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    Object.keys(GRADS).forEach(function (id) {
+      var g = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+      g.setAttribute('id', id);
+      g.setAttribute('x1', '0'); g.setAttribute('y1', '0'); g.setAttribute('x2', '1'); g.setAttribute('y2', '1');
+      var s1 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      s1.setAttribute('offset', '0'); s1.setAttribute('stop-color', GRADS[id][0]);
+      var s2 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      s2.setAttribute('offset', '1'); s2.setAttribute('stop-color', GRADS[id][1]);
+      g.appendChild(s1); g.appendChild(s2);
+      defs.appendChild(g);
+    });
+    svgEl.appendChild(defs);
+    document.body.appendChild(svgEl);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountGrads);
+  else mountGrads();
   var ICONS = {
     heart: svg('<path d="M12 20.5S4 15.3 4 9.9C4 7 6.2 5 8.7 5c1.4 0 2.6.7 3.3 1.8C12.7 5.7 13.9 5 15.3 5 17.8 5 20 7 20 9.9c0 5.4-8 10.6-8 10.6z" stroke="{g}" stroke-width="1.9" stroke-linejoin="round"/>', '#e0365f', '#ff8a45'),
     lungs: svg('<path d="M10 4.5v6.2c0 2.2-.9 4.3-2.4 5.8l-1 1c-.8.8-2 .8-2.7 0-.4-.4-.5-1-.3-1.6L5 11.5c.4-1.7 1.5-3.2 3-4.2M14 4.5v6.2c0 2.2.9 4.3 2.4 5.8l1 1c.8.8 2 .8 2.7 0 .4-.4.5-1 .3-1.6L19 11.5c-.4-1.7-1.5-3.2-3-4.2" stroke="{g}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>', '#0d90a8', '#2ec98d'),

@@ -598,9 +598,67 @@ button { font-family: inherit; }
 .footer-links a:hover { color: var(--ink); }
 .footer-note { max-width: 1180px; margin: 22px auto 0; font-size: var(--fs-12); color: rgba(var(--muted-rgb), .6); }
 
+/* ============ ВОЛНА 11 — ДОСТУПНОСТЬ (пп. 171–184) ============ */
 
+/* п.178: skip-link — первый стоп Tab, виден только в фокусе */
+.skip-link {
+  position: fixed; top: -60px; left: 16px; z-index: 200;
+  padding: 10px 18px; border-radius: var(--r-sm);
+  background: var(--surface-solid); color: var(--text); border: 2px solid var(--mint);
+  font-size: var(--fs-14); font-weight: 700; text-decoration: none;
+  transition: top var(--t-fast) var(--ease);
+}
+.skip-link:focus-visible { top: 12px; outline: 2px solid var(--cyan); outline-offset: 2px; }
 
+/* п.173: визуально скрытый текст для скринридеров */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
+/* п.171: фокус-кольцо на канвасе лаборатории */
+#bioCanvas:focus-visible, #compareCanvas:focus-visible {
+  outline: 3px solid var(--cyan); outline-offset: -3px;
+}
+
+/* пп.174/175: переключатели в футере */
+.a11y-bar {
+  max-width: 1180px; margin: 14px auto 0; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+}
+.a11y-toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: rgba(var(--ink-rgb), .03); color: var(--text-2);
+  font-size: var(--fs-14); font-weight: 600; font-family: inherit;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.a11y-toggle:hover { color: var(--text); border-color: rgba(122, 165, 248, .4); }
+.a11y-toggle[aria-pressed="true"] {
+  background: rgba(122, 165, 248, .14); border-color: rgba(122, 165, 248, .5); color: var(--accent-deep);
+}
+
+/* п.174: крупный шрифт — глобально, через масштаб базового размера.
+   Все rem-зависимые размеры едут вместе; px-токены (--fs-*) переопределяем отдельно. */
+html.font-large { font-size: 112.5%; }
+html.font-large { --fs-12: 14px; --fs-14: 16px; --fs-16: 19px; --fs-18: 21px; --fs-22: 25px; --fs-28: 31px; --fs-36: 40px; --fs-48: 53px; }
+
+/* п.175: высокая контрастность — усиленные текст, границы и фон поверх токенов темы */
+html.high-contrast { --line: rgba(42, 54, 72, .45); --line-strong: rgba(42, 54, 72, .7); --muted-rgb: 52, 62, 78; --muted: #3c4656; --text-2: #1a222e; --text-soft: #10161f; }
+html.high-contrast[data-theme="dark"] { --line: rgba(200, 214, 236, .5); --line-strong: rgba(200, 214, 236, .8); --muted-rgb: 196, 208, 228; --muted: #c4d0e4; --text-2: #d5deee; --text-soft: #e6edf9; }
+html.high-contrast body { background: var(--surface-solid); }
+html.high-contrast .site-header { background: var(--surface-solid); border-bottom-color: var(--line-strong); }
+html.high-contrast .main-nav a, html.high-contrast .footer-col a { color: var(--text); }
+html.high-contrast .btn-ghost, html.high-contrast .tool-btn, html.high-contrast .a11y-toggle { border-color: var(--line-strong); color: var(--text); }
+html.high-contrast .fact-card p, html.high-contrast .lead, html.high-contrast .section-head p { color: var(--text-2); }
+html.high-contrast .filter-chip, html.high-contrast .cat-chip, html.high-contrast .model-tab { border: 1px solid var(--line-strong); }
+html.high-contrast .grad-text { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--accent-deep); }
+html.high-contrast[data-theme="dark"] .grad-text { color: var(--accent-deep); }
+html.high-contrast .stage-hint, html.high-contrast .footer-note { color: var(--text-2); }
+
+/* п.176: системный запрет анимаций — глобально глушим CSS-анимации и переходы */
+@media (prefers-reduced-motion: reduce) {
+  .bg-blob, .orb-ring, .route-card.is-next, .read-progress i { animation: none !important; }
+}
 
 /* адаптив */
 @media (max-width: 980px) {
@@ -869,7 +927,7 @@ body.modal-lock { overflow: hidden; }
 .quiz-modal-card { max-width: 660px; }
 .quiz-modal-head { padding: 20px 22px 12px; border-bottom: 1px solid var(--line); }
 .quiz-modal-head .qm-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
-.quiz-kicker { font-size: var(--fs-12); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--c, var(--mint)); }
+.quiz-kicker { margin: 0; font-size: var(--fs-12); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--c, var(--mint)); }
 .quiz-step-label { font-size: var(--fs-12); color: var(--muted); font-weight: 600; }
 .quiz-progress { height: 4px; border-radius: var(--r-xl); background: rgba(var(--ink-rgb), .068); overflow: hidden; }
 .quiz-progress i { display: block; height: 100%; border-radius: var(--r-xl); background: linear-gradient(90deg, var(--mint), var(--cyan)); transition:width var(--t) var(--ease); }
@@ -1569,7 +1627,7 @@ button:disabled { cursor: not-allowed; }
 /* футер (п.22): колонки навигации, версия, год */
 .footer-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 28px; max-width: 1180px; margin: 0 auto; }
 .footer-cols--sitemap { grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); gap: 24px; }
-.footer-col h4 { margin: 0 0 10px; font-size: var(--fs-12); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.footer-col h3 { margin: 0 0 10px; font-size: var(--fs-12); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 .footer-col a { display: block; padding: 3px 0; color: var(--text-2); font-size: var(--fs-14); transition: color var(--t-fast) var(--ease); }
 .footer-col a:hover { color: var(--accent-deep); }
 .footer-meta { display: grid; gap: 8px; justify-items: start; color: var(--muted); font-size: var(--fs-12); }

@@ -2,15 +2,41 @@
 (function () {
   'use strict';
 
-  /* ---------- иконки (инлайн SVG с градиентами) ---------- */
-  var GID = 0;
+  /* ---------- иконки (инлайн SVG с градиентами) ----------
+     п.184: детерминированные id градиентов + общий скрытый SVG с defs
+     (см. human.js) — без дубликатов id в DOM. */
+  var GRADS = {};
   function svg(paths, c1, c2, size) {
-    var id = 'ag' + (++GID);
+    var id = 'ag-' + c1.slice(1) + '-' + c2.slice(1);
+    GRADS[id] = [c1, c2];
     return '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
       paths.replace(/\{g\}/g, 'url(#' + id + ')') + '</svg>';
   }
+  /* вставить общий скрытый SVG со всеми градиентами иконок */
+  function mountGrads() {
+    if (!document.body || !Object.keys(GRADS).length) return;
+    var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svgEl.setAttribute('width', '0');
+    svgEl.setAttribute('height', '0');
+    svgEl.setAttribute('aria-hidden', 'true');
+    svgEl.style.position = 'absolute';
+    var defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    Object.keys(GRADS).forEach(function (id) {
+      var g = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient');
+      g.setAttribute('id', id);
+      g.setAttribute('x1', '0'); g.setAttribute('y1', '0'); g.setAttribute('x2', '1'); g.setAttribute('y2', '1');
+      var s1 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      s1.setAttribute('offset', '0'); s1.setAttribute('stop-color', GRADS[id][0]);
+      var s2 = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+      s2.setAttribute('offset', '1'); s2.setAttribute('stop-color', GRADS[id][1]);
+      g.appendChild(s1); g.appendChild(s2);
+      defs.appendChild(g);
+    });
+    svgEl.appendChild(defs);
+    document.body.appendChild(svgEl);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountGrads);
+  else mountGrads();
   var ICONS = {
     paw: svg('<circle cx="8" cy="8" r="2.1" fill="{g}"/><circle cx="16" cy="8" r="2.1" fill="{g}"/><circle cx="5" cy="13" r="1.8" fill="{g}"/><circle cx="19" cy="13" r="1.8" fill="{g}"/><path d="M12 11.5c2.5 0 4.5 2 4.5 4.2 0 1.6-1.2 2.8-2.8 2.8-0.7 0-1.2-.2-1.7-.2s-1 .2-1.7.2c-1.6 0-2.8-1.2-2.8-2.8 0-2.2 2-4.2 4.5-4.2z" fill="{g}"/>', '#f59e0b', '#ef4444'),
     bird: svg('<path d="M20.5 6.5c-.6.3-1.2.5-1.9.6A3.3 3.3 0 0 0 20 5.2c-.6.4-1.4.7-2.1.8a3.3 3.3 0 0 0-5.7 3C9.3 8.8 6.7 7.4 5 5.3c-.9 1.6-.5 3.6 1 4.7-.5 0-1-.2-1.5-.4 0 1.6 1.1 3 2.7 3.3-.5.2-1 .2-1.5.1.4 1.4 1.7 2.3 3.2 2.3A6.7 6.7 0 0 1 4 16.7c1.5 1 3.2 1.5 5 1.5 6.1 0 9.4-5 9.4-9.4v-.4c.7-.5 1.2-1.1 1.6-1.9z" fill="{g}"/>', '#38bdf8', '#0ea5e9'),
@@ -562,6 +588,10 @@
       '</div></div>';
     document.body.appendChild(modal);
     document.body.classList.add('modal-lock');
+    /* п.177: фокус-ловушка и возврат фокуса на карточку-открыватель */
+    modal.__trap = window.__bioFocusTrap ? window.__bioFocusTrap(modal) : null;
+    var card = modal.querySelector('.modal-card');
+    if (window.__bioFocusDialog && card) window.__bioFocusDialog(card);
     requestAnimationFrame(function () { modal.classList.add('is-open'); });
     modal.addEventListener('click', function (e) {
       var lab = e.target.closest('[data-lab-model]');
@@ -579,6 +609,7 @@
   function closeAnimal(modal) {
     if (!modal) return;
     if (aModal === modal) aModal = null;
+    if (modal.__trap) { modal.__trap.release(); modal.__trap = null; }
     modal.classList.remove('is-open');
     document.body.classList.remove('modal-lock');
     setTimeout(function () { if (modal.parentNode) modal.parentNode.removeChild(modal); }, 230);

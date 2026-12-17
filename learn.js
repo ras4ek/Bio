@@ -32,6 +32,13 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* п.183: определения словаря могут содержать разметку (lang="en" у латинских
+     терминов) — экранируем всё, кроме разрешённого <span lang="en">…</span> */
+  function escDef(s) {
+    var safe = String(s).replace(/<span lang="en">([\s\S]*?)<\/span>/g, '\x00span\x01$1\x00/span\x01');
+    safe = esc(safe);
+    return safe.replace(/\x00span\x01/g, '<span lang="en">').replace(/\x00\/span\x01/g, '</span>');
+  }
   function norm(s) {
     return String(s).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
   }
@@ -277,6 +284,7 @@
       '<span class="cont-copy"><b>Продолжить: ' + esc(target.ls.title) + '</b>' +
       '<span>Ступень ' + target.lv.num + ' · урок ' + (LESSONS.indexOf(target.ls) + 1) + ' из ' + TOTAL_LESSONS + ' · ~' + readingMinutes(target.ls) + ' мин</span></span>' +
       '<span class="cont-arrow" aria-hidden="true">→</span>';
+    host.setAttribute('aria-label', 'Продолжить урок: ' + target.ls.title);
   }
 
   /* п.37: лента ступеней 1–5 в блоке курса */
@@ -421,11 +429,17 @@
 
   /* ---------- модальные окна ---------- */
   var modalEl = null;
+  var modalTrap = null;
   function openModalEl(el) {
     if (modalEl) { if (modalEl.parentNode) modalEl.parentNode.removeChild(modalEl); modalEl = null; }
     modalEl = el;
     document.body.appendChild(el);
     document.body.classList.add('modal-lock');
+    /* п.177: Tab не выходит наружу, фокус возвращается на кнопку-открыватель */
+    if (modalTrap) modalTrap.release();
+    modalTrap = window.__bioFocusTrap ? window.__bioFocusTrap(el) : null;
+    var card = el.querySelector('.modal-card');
+    if (window.__bioFocusDialog && card) window.__bioFocusDialog(card);
     el.addEventListener('click', function (e) {
       if (e.target.closest('[data-close]')) closeModal();
     });
@@ -434,6 +448,7 @@
   function closeModal() {
     if (!modalEl) { document.body.classList.remove('modal-lock'); return; }
     var el = modalEl; modalEl = null;
+    if (modalTrap) { modalTrap.release(); modalTrap = null; }
     el.classList.remove('is-open');
     document.body.classList.remove('modal-lock');
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 230);
@@ -453,7 +468,7 @@
         '<button type="button" class="ls-remember" data-fid="' + esc(fid) + '"' + (saved ? ' disabled' : '') + '>' +
         (saved ? 'Сохранено ✓' : 'Запомнить') + '</button></span></div>';
     }
-    return '<p>' + wrapTerms(esc(b.p)) + '</p>';
+    return '<p>' + wrapTerms(escDef(b.p)) + '</p>';
   }
 
   /* п.95: закладка — запоминает позицию скролла урока */
@@ -533,7 +548,7 @@
     /* п.89: главные выводы; п.90: практическое задание */
     var takeaways = ls.takeaways && ls.takeaways.length
       ? '<div class="lesson-takeaways"><span class="lt-title">Главные выводы</span><ul>' +
-        ls.takeaways.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>'
+        ls.takeaways.map(function (t) { return '<li>' + escDef(t) + '</li>'; }).join('') + '</ul></div>'
       : '';
     var task = ls.task
       ? '<div class="lesson-task"><span class="lt-title">Практическое задание</span><p>' + esc(ls.task.text) + '</p>' +
@@ -1013,7 +1028,7 @@
       '<div class="modal-card quiz-modal-card" role="dialog" aria-modal="true" aria-labelledby="quizTitle">' +
       '<button type="button" class="modal-close" data-close aria-label="Закрыть">×</button>' +
       '<div class="quiz-modal-head" style="--c:' + color + '">' +
-      '<div class="qm-top"><span class="quiz-kicker" id="quizTitle">' + esc(cfg.kicker || 'Тест') + '</span>' +
+      '<div class="qm-top"><h3 class="quiz-kicker" id="quizTitle">' + esc(cfg.kicker || 'Тест') + '</h3>' +
       '<span class="quiz-step-label" id="qStep"></span></div>' +
       '<div class="quiz-progress"><i id="qBar" style="width:0%"></i></div></div>' +
       '<div class="quiz-modal-body" id="qBody"></div>' +
@@ -1268,7 +1283,7 @@
     if (!host) return;
     host.innerHTML = glossaryCategories().map(function (c) {
       return '<button type="button" class="cat-chip' + (ui.glossaryCat === c ? ' is-active' : '') +
-        '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+        '" data-cat="' + esc(c) + '" role="radio" aria-checked="' + (ui.glossaryCat === c ? 'true' : 'false') + '">' + esc(c) + '</button>';
     }).join('');
   }
 
@@ -1305,7 +1320,7 @@
       '" aria-label="В избранное">' + STAR_SVG + '</button>' +
       '</span></div>' +
       '<span class="gcat">' + esc(g.c) + '</span>' +
-      '<p>' + esc(g.d) + '</p>' +
+      '<p>' + escDef(g.d) + '</p>' +
       '<div class="g-more" hidden>' + glossDetailsHtml(g) + '</div>' +
       '<button type="button" class="g-toggle">Подробнее ▾</button>' +
       '</article>';
@@ -1423,7 +1438,7 @@
       (speechOk() ? '<button type="button" class="g-btn g-speak" aria-label="Озвучить термин">' + SPEAK_SVG + '</button>' : '') +
       '</div>' +
       '<b class="td-term">' + esc(g.t) + '</b><span class="gcat">' + esc(g.c) + '</span>' +
-      '<p>' + esc(g.d) + '</p>' +
+      '<p>' + escDef(g.d) + '</p>' +
       '<button type="button" class="g-chip" data-goto-term="' + esc(g.t) + '">Открыть в словаре →</button>' +
       '</div>';
   }
@@ -1521,7 +1536,7 @@
       stepEl.textContent = 'Карточка ' + (fc.i + 1) + ' из ' + cards.length + ' · знаю: ' + fc.known;
       bodyEl.innerHTML = '<button type="button" class="fc-card' + (fc.flipped ? ' is-flipped' : '') + '" id="fcCard" aria-label="Перевернуть карточку">' +
         '<span class="fc-face fc-term">' + esc(c.term) + '<small>нажми, чтобы увидеть определение</small></span>' +
-        '<span class="fc-face fc-def">' + esc(c.def) + '</span></button>';
+        '<span class="fc-face fc-def">' + escDef(c.def) + '</span></button>';
     }
     function advance() {
       if (fc.i < cards.length - 1) {

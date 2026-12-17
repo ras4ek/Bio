@@ -162,12 +162,17 @@
       });
       btn.setAttribute('aria-expanded', 'true');
       document.body.classList.add('modal-lock');
+      /* п.177: Tab не выходит из меню, при закрытии фокус возвращается на бургер */
+      menu.__trap = window.__bioFocusTrap ? window.__bioFocusTrap(menu) : null;
+      var card = menu.querySelector('.mm-panel');
+      if (window.__bioFocusDialog && card) window.__bioFocusDialog(card);
     }
     function close() {
       if (menu.hidden) return;
       menu.classList.remove('is-open');
       btn.setAttribute('aria-expanded', 'false');
       document.body.classList.remove('modal-lock');
+      if (menu.__trap) { menu.__trap.release(); menu.__trap = null; }
       setTimeout(function () { menu.hidden = true; }, 320);
     }
     function toggle() { if (isOpen()) close(); else open(); }
@@ -433,6 +438,8 @@
       requestAnimationFrame(function () { overlay.classList.add('is-open'); });
     });
     document.body.classList.add('modal-lock');
+    /* п.177: Tab не выходит из поиска, при закрытии фокус возвращается на открывателя */
+    overlay.__trap = window.__bioFocusTrap ? window.__bioFocusTrap(overlay) : null;
     if (input) { input.value = ''; input.focus(); }
     runSearch('');
     input.addEventListener('input', function () { runSearch(input.value); });
@@ -442,6 +449,7 @@
     if (!overlay || overlay.hidden) return;
     overlay.classList.remove('is-open');
     document.body.classList.remove('modal-lock');
+    if (overlay.__trap) { overlay.__trap.release(); overlay.__trap = null; }
     setTimeout(function () { overlay.hidden = true; }, 260);
   }
   function searchAction(item) {

@@ -69,14 +69,10 @@
     return run;
   };
 
-  /* ---------- градиентные SVG-иконки (вместо декоративных эмодзи) ---------- */
-  var SVG_DEFS = '<defs>' +
-    '<linearGradient id="ig-bio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient>' +
-    '<linearGradient id="ig-warm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb26b"/><stop offset="1" stop-color="#f472b6"/></linearGradient>' +
-    '<linearGradient id="ig-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>' +
-    '<linearGradient id="ig-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb7185"/></linearGradient>' +
-    '<linearGradient id="ig-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7cf6"/><stop offset="1" stop-color="#5b8def"/></linearGradient>' +
-    '</defs>';
+  /* ---------- градиентные SVG-иконки (вместо декоративных эмодзи) ----------
+     п.184: градиенты объявлены один раз в глобальном скрытом SVG (#bio-svg-defs),
+     а не в каждой иконке — дубликаты id в DOM ломают aria-аудит и раздувают разметку. */
+  var SVG_DEFS = '';
   function ico(paths, grad, opts) {
     opts = opts || {};
     var attrs = opts.fill
@@ -113,6 +109,13 @@
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+  /* п.183: тексты моделей могут нести <span lang="en"> у латинских терминов —
+     экранируем всё, кроме разрешённого <span lang="en">…</span> */
+  function escLang(s) {
+    var safe = String(s).replace(/<span lang="en">([\s\S]*?)<\/span>/g, '\x00span\x01$1\x00/span\x01');
+    safe = esc(safe);
+    return safe.replace(/\x00span\x01/g, '<span lang="en">').replace(/\x00\/span\x01/g, '</span>');
   }
 
   /* ---------- пустое состояние с SVG-иллюстрацией (п.13) ---------- */
@@ -198,6 +201,83 @@
     }
   }
 
+  /* ---------- пп.174/175: режимы доступности — крупный шрифт и высокая контрастность.
+     Классы на html поверх токенов темы; persist в biolab.a11y.v1 (строка флагов через запятую).
+     Применение до первой отрисовки — в инлайн-скрипте в head; здесь только тумблеры. ---------- */
+  var A11Y_KEY = 'biolab.a11y.v1';
+  function getA11yFlags() {
+    try { return (localStorage.getItem(A11Y_KEY) || '').split(',').filter(Boolean); }
+    catch (e) { return []; }
+  }
+  function setA11yFlag(flag, on) {
+    var flags = getA11yFlags();
+    var idx = flags.indexOf(flag);
+    if (on && idx < 0) flags.push(flag);
+    if (!on && idx >= 0) flags.splice(idx, 1);
+    try { storageSet(A11Y_KEY, flags.join(',')); } catch (e) {}
+    document.documentElement.classList.toggle(flag, !!on);
+  }
+  function initA11yToggles() {
+    var fontBtn = $('fontToggle'), contrastBtn = $('contrastToggle');
+    if (fontBtn) {
+      var syncFont = function () {
+        var on = document.documentElement.classList.contains('font-large');
+        fontBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      };
+      syncFont();
+      fontBtn.addEventListener('click', function () {
+        var on = !document.documentElement.classList.contains('font-large');
+        setA11yFlag('font-large', on);
+        syncFont();
+        showToast(on ? 'Крупный шрифт включён' : 'Обычный шрифт');
+      });
+    }
+    if (contrastBtn) {
+      var syncContrast = function () {
+        var on = document.documentElement.classList.contains('high-contrast');
+        contrastBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      };
+      syncContrast();
+      contrastBtn.addEventListener('click', function () {
+        var on = !document.documentElement.classList.contains('high-contrast');
+        setA11yFlag('high-contrast', on);
+        syncContrast();
+        showToast(on ? 'Высокая контрастность включена' : 'Обычная контрастность');
+      });
+    }
+  }
+
+  /* ---------- п.177: фокус-ловушка для диалогов ----------
+     Tab ходит по кругу внутри контейнера и не выходит наружу;
+     при закрытии фокус возвращается на кнопку-открыватель.
+     Esc закрывают собственные обработчики диалогов (они уже есть).
+     Возвращает { release }: снять ловушку и вернуть фокус. */
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  window.__bioFocusTrap = function (container) {
+    var opener = document.activeElement;
+    function onKeydown(e) {
+      if (e.key !== 'Tab') return;
+      var items = container.querySelectorAll(FOCUSABLE);
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    container.addEventListener('keydown', onKeydown);
+    return {
+      release: function () {
+        container.removeEventListener('keydown', onKeydown);
+        if (opener && opener.focus && document.contains(opener)) opener.focus();
+      }
+    };
+  };
+  /* фокус внутрь диалога: сама карточка (tabindex=-1), чтобы скринридер прочитал заголовок */
+  window.__bioFocusDialog = function (card) {
+    if (!card) return;
+    card.setAttribute('tabindex', '-1');
+    card.focus({ preventScroll: true });
+  };
+
   /* ---------- скролл-эффекты: компактная шапка (п.9), прогресс чтения (п.10), кольцо «наверх» (п.15) ---------- */
   function initScrollFx() {
     var header = document.querySelector('.site-header');
@@ -237,9 +317,14 @@
     function close() {
       wl.classList.remove('is-open');
       storageSet(WELCOME_KEY, '1');
+      if (wl.__trap) { wl.__trap.release(); wl.__trap = null; }
       setTimeout(function () { wl.hidden = true; }, 320);
     }
     wl.hidden = false;
+    /* п.177: фокус-ловушка в приветствии */
+    wl.__trap = window.__bioFocusTrap ? window.__bioFocusTrap(wl) : null;
+    var wlCard = wl.querySelector('.welcome-card');
+    if (window.__bioFocusDialog && wlCard) window.__bioFocusDialog(wlCard);
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { wl.classList.add('is-open'); });
     });
@@ -252,7 +337,8 @@
   }
 
   /* ---------- состояние и прогресс ---------- */
-  var state = { modelId: MODELS.length ? MODELS[0].id : null, selectedId: null, selectedIdx: -1, studied: {}, quizBest: 0, labels: false, autoRotate: true, isolateId: null, preset: 'all' };
+  /* п.176: при системном запрете анимаций автовращение не включается вовсе */
+  var state = { modelId: MODELS.length ? MODELS[0].id : null, selectedId: null, selectedIdx: -1, studied: {}, quizBest: 0, labels: false, autoRotate: motionOk(), isolateId: null, preset: 'all' };
   function loadProgress() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
@@ -707,6 +793,9 @@
     var body = $('partSheetBody');
     if (!body) return;
     if (!part) { sheetHide(); return; }
+    /* п.173: скринридер объявляет выбранную структуру */
+    var live = $('partA11yLive');
+    if (live) live.textContent = 'Выбрана структура: ' + part.name + (part.tag ? ' — ' + part.tag : '');
     var m = currentModel(), parts = learnableParts(m);
     var idx = -1;
     for (var i = 0; i < parts.length; i++) if (parts[i].id === part.id) { idx = i; break; }
@@ -724,7 +813,7 @@
       '<h4 class="info-title">' + esc(part.name) + '</h4>' +
       '<p class="info-desc">' + esc(part.desc) + '</p>' +
       '<div class="info-block"><div class="info-label">Какую работу выполняет</div><div class="info-text">' + esc(part.func) + '</div></div>' +
-      '<div class="fact-box"><span class="fact-ico">' + ICONS.bulb + '</span><div><b>Это интересно</b>' + esc(part.fact) + '</div></div>' +
+      '<div class="fact-box"><span class="fact-ico">' + ICONS.bulb + '</span><div><b>Это интересно</b>' + escLang(part.fact) + '</div></div>' +
       '<div class="ps-actions">' +
         '<button type="button" class="ps-nav ps-isolate" data-ps-isolate>Показать отдельно</button>' +
         '<button type="button" class="ps-nav ps-showall" data-ps-showall hidden>Показать всё</button>' +
@@ -827,10 +916,10 @@
     if (!isBody) { host.innerHTML = ''; renderFilterLegend(); return; }
     host.innerHTML = ANATOMY_FILTERS.map(function (f) {
       var active = f.id === 'all' ? (state.preset === 'all' && state.isolateId === null) : (state.isolateId === null && state.preset === f.id);
-      return '<button type="button" class="filter-chip' + (active ? ' is-on' : '') + '" data-filter="' + f.id + '">' + esc(f.name) + '</button>';
+      return '<button type="button" class="filter-chip' + (active ? ' is-on' : '') + '" data-filter="' + f.id + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '">' + esc(f.name) + '</button>';
     }).join('') +
       '<button type="button" class="filter-chip' + (xrayOn ? ' is-on' : '') + '" data-xray="1" aria-pressed="' + (xrayOn ? 'true' : 'false') + '" title="Полупрозрачная кожа — органы видны сквозь тело">Рентген</button>' +
-      '<button type="button" class="filter-chip" data-structs="1" title="Все структуры: поиск, избранное, история, тест">Все структуры</button>';
+      '<button type="button" class="filter-chip" data-structs="1" title="Все структуры: поиск, избранное, история, тест" aria-label="Все структуры: поиск, избранное, история, тест">Все структуры</button>';
     renderFilterLegend();
   }
 
@@ -1037,6 +1126,9 @@
     var gb = $('guideBadge'), ga = $('guideAbout');
     if (gb) gb.textContent = m.badge;
     if (ga) ga.textContent = m.about || '';
+    /* п.173: текстовое описание модели для скринридеров — обновляется при смене вкладки */
+    var desc = $('modelA11yDesc');
+    if (desc) desc.textContent = 'Интерактивная 3D-модель: ' + (m.name || '') + '. ' + (m.about || '');
     document.querySelector('.stage-card').style.setProperty('--accent', m.accent);
     var hasEx = !!m.hasExplode;
     $('explodeRow').hidden = !hasEx;
@@ -1525,11 +1617,11 @@
     var run = buildRun('full', quiz.topic);
     var dailyDone = quizStore.daily && quizStore.daily.date === todayISO();
     var mistakesN = quizStore.mistakes.length;
-    var chips = ['<button type="button" class="filter-chip' + (quiz.topic === 0 ? ' is-on' : '') + '" data-qa="topic" data-topic="0">Все темы <i>' + BANK.length + '</i></button>'];
+    var chips = ['<button type="button" class="filter-chip' + (quiz.topic === 0 ? ' is-on' : '') + '" data-qa="topic" data-topic="0" role="radio" aria-checked="' + (quiz.topic === 0 ? 'true' : 'false') + '">Все темы <i>' + BANK.length + '</i></button>'];
     for (var m = 1; m <= 5; m++) {
       var n = BANK.filter(function (q) { return q.m === m; }).length;
       if (!n) continue;
-      chips.push('<button type="button" class="filter-chip' + (quiz.topic === m ? ' is-on' : '') + '" data-qa="topic" data-topic="' + m + '">' +
+      chips.push('<button type="button" class="filter-chip' + (quiz.topic === m ? ' is-on' : '') + '" data-qa="topic" data-topic="' + m + '" role="radio" aria-checked="' + (quiz.topic === m ? 'true' : 'false') + '">' +
         esc(TOPIC_NAMES[m]) + ' <i>' + n + '</i></button>');
     }
     host.innerHTML =
@@ -1799,7 +1891,7 @@
         '<p>Показываем название — ты кликаешь её на 3D-модели. До 5 вопросов, результат — в тосте.</p>' +
         '<div class="sd-cats">' + QUIZ_CATS.map(function (c) {
           var n = quizPool(c.id).length;
-          return '<button type="button" class="filter-chip" data-qcat="' + c.id + '"' + (n < 3 ? ' disabled title="Мало структур"' : '') + '>' +
+          return '<button type="button" class="filter-chip" data-qcat="' + c.id + '"' + (n < 3 ? ' disabled title="Мало структур"' : '') + ' aria-label="' + esc(c.name) + ': ' + n + ' структур">' +
             esc(c.name) + ' <i>' + n + '</i></button>';
         }).join('') + '</div></div>';
       return;
@@ -1809,8 +1901,8 @@
       host.innerHTML = '<div class="sd-quiz-intro"><b>Результат: ' + quizFind.score + ' из ' + n + '</b>' +
         '<div class="quiz-bar"><i style="width:' + pct + '%"></i></div>' +
         '<div class="sd-cats">' +
-        '<button type="button" class="filter-chip" data-qagain="1">Ещё раз</button>' +
-        '<button type="button" class="filter-chip" data-qstop="1">Закрыть тест</button>' +
+        '<button type="button" class="filter-chip" data-qagain="1" aria-label="Пройти тест ещё раз">Ещё раз</button>' +
+        '<button type="button" class="filter-chip" data-qstop="1" aria-label="Закрыть тест">Закрыть тест</button>' +
         '</div></div>';
       return;
     }
@@ -1824,8 +1916,8 @@
           (quizFind.lastOk ? 'Верно!' : 'Это ' + esc(quizFind.pickedName) + '. Правильная структура подсвечена на модели.') + '</div>'
         : '<div class="sd-quiz-hint">Кликни эту структуру на 3D-модели</div>') +
       '<div class="sd-cats">' +
-      '<button type="button" class="filter-chip" data-qskip="1">Пропустить</button>' +
-      '<button type="button" class="filter-chip" data-qstop="1">Выйти из теста</button>' +
+      '<button type="button" class="filter-chip" data-qskip="1" aria-label="Пропустить вопрос">Пропустить</button>' +
+      '<button type="button" class="filter-chip" data-qstop="1" aria-label="Выйти из теста">Выйти из теста</button>' +
       '</div></div>';
   }
 
@@ -1944,6 +2036,46 @@
     });
     $('zoomIn').addEventListener('click', function () { if (renderer && renderer.gl) renderer.zoomBy(0.85); });
     $('zoomOut').addEventListener('click', function () { if (renderer && renderer.gl) renderer.zoomBy(1.18); });
+
+    /* ---------- п.171: управление 3D с клавиатуры ----------
+       Канвас — фокусируемая зона (tabindex=0, роль application): стрелки/WASD
+       вращают, +/− и =/− зумят, 0 сбрасывает ракурс. Слушатель висит на канвасе,
+       а не на документе — лишней работы, когда фокус вне лаборатории, нет. */
+    var bioCanvas = $('bioCanvas');
+    if (bioCanvas) {
+      bioCanvas.addEventListener('keydown', function (e) {
+        var r = window.__bioRenderer;
+        if (!r || !r.gl) return;
+        var k = e.key;
+        var handled = true;
+        if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ф' || k === 'Ф') r.nudgeYaw(-0.14);
+        else if (k === 'ArrowRight' || k === 'd' || k === 'D' || k === 'в' || k === 'В') r.nudgeYaw(0.14);
+        else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'ц' || k === 'Ц') r.nudgePitch(0.1);
+        else if (k === 'ArrowDown' || k === 's' || k === 'S' || k === 'ы' || k === 'Ы') r.nudgePitch(-0.1);
+        else if (k === '+' || k === '=') r.zoomBy(0.85);
+        else if (k === '-' || k === '_') r.zoomBy(1.18);
+        else if (k === '0') r.resetView();
+        else handled = false;
+        if (handled) e.preventDefault();
+      });
+    }
+    /* та же клавиатурная схема у второй модели в режиме сравнения */
+    var cmpCanvas = $('compareCanvas');
+    if (cmpCanvas && window.__bioCompareRenderer) {
+      cmpCanvas.addEventListener('keydown', function (e) {
+        var cr = window.__bioCompareRenderer;
+        if (!cr || !cr.gl) return;
+        var k = e.key, handled = true;
+        if (k === 'ArrowLeft') cr.nudgeYaw(-0.14);
+        else if (k === 'ArrowRight') cr.nudgeYaw(0.14);
+        else if (k === 'ArrowUp') cr.nudgePitch(0.1);
+        else if (k === 'ArrowDown') cr.nudgePitch(-0.1);
+        else if (k === '+' || k === '=') cr.zoomBy(0.85);
+        else if (k === '-' || k === '_') cr.zoomBy(1.18);
+        else handled = false;
+        if (handled) e.preventDefault();
+      });
+    }
 
     /* полноэкранный режим 3D */
     var fsBtn = $('btnFullscreen');
@@ -2465,6 +2597,8 @@
 
     /* волна 1: тема, скролл-эффекты, тосты, приветствие */
     initTheme();
+    /* волна 11: режимы доступности (пп.174/175) */
+    initA11yToggles();
     initScrollFx();
     initToast();
     initWelcome();

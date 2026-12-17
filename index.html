@@ -14,6 +14,11 @@
         var m = localStorage.getItem('biolab.theme.v1');
         var dark = m === 'dark' || ((!m || m === 'auto') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        /* пп.174/175: режимы доступности — тоже до первой отрисовки, без «мигания».
+           biolab.a11y.v1 — строка флагов через запятую: 'font-large', 'high-contrast' */
+        var a11y = localStorage.getItem('biolab.a11y.v1') || '';
+        if (a11y.indexOf('font-large') >= 0) document.documentElement.classList.add('font-large');
+        if (a11y.indexOf('high-contrast') >= 0) document.documentElement.classList.add('high-contrast');
       } catch (e) {}
     })();
   </script>
@@ -104,6 +109,18 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
   <noscript><link rel="stylesheet" href="styles.css"></noscript>
 </head>
 <body>
+  <!-- п.178: первый стоп Tab — переход к содержимому -->
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+  <!-- п.184: общие SVG-градиенты иконок — один экземпляр на документ вместо копии в каждой иконке -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="ig-bio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient>
+      <linearGradient id="ig-warm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb26b"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
+      <linearGradient id="ig-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
+      <linearGradient id="ig-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb7185"/></linearGradient>
+      <linearGradient id="ig-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7cf6"/><stop offset="1" stop-color="#5b8def"/></linearGradient>
+    </defs>
+  </svg>
   <div class="bg-fx" aria-hidden="true">
     <div class="bg-grid"></div>
     <div class="bg-blob blob-1"></div>
@@ -155,7 +172,8 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
     <div class="read-progress" aria-hidden="true"><i id="readProgressBar"></i></div>
   </header>
 
-  <main id="top">
+  <main id="main">
+    <div id="top"></div>
     <!-- HERO -->
     <section class="hero">
       <div class="hero-copy">
@@ -257,7 +275,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <div class="course-map">
         <div class="map-head">
           <div><span class="map-title">Путь биолога</span><span class="map-hint">Пять ступеней от новичка до профи — пройденные подсвечены</span></div>
-          <button type="button" class="btn btn-ghost btn-small" id="flashcardsBtn">Карточки повторения</button>
+          <button type="button" class="btn btn-ghost btn-small" id="flashcardsBtn" aria-label="Открыть карточки повторения">Карточки повторения</button>
         </div>
         <div id="pathMap"></div>
       </div>
@@ -308,39 +326,39 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="12" rx="5" ry="8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
                 <span>Сбоку</span>
               </button>
-              <button type="button" class="tool-btn" id="btnShot" title="Скриншот модели (PNG)" data-tip="Скриншот">
+              <button type="button" class="tool-btn" id="btnShot" title="Скриншот модели (PNG)" data-tip="Скриншот" aria-label="Скриншот модели (PNG)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="2"/></svg>
                 <span>Снимок</span>
               </button>
-              <button type="button" class="tool-btn" id="btnRecord" title="Записать видео до 8 секунд (WebM)" data-tip="Запись видео" hidden>
+              <button type="button" class="tool-btn" id="btnRecord" title="Записать видео до 8 секунд (WebM)" data-tip="Запись видео" aria-label="Записать видео" hidden>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M15.5 10.5l5-2.8v8.6l-5-2.8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
                 <span>Видео</span>
               </button>
-              <button type="button" class="tool-btn" id="btnWire" title="Каркасный режим — рёбра сетки вместо заливки" data-tip="Каркас" aria-pressed="false">
+              <button type="button" class="tool-btn" id="btnWire" title="Каркасный режим — рёбра сетки вместо заливки" data-tip="Каркас" aria-pressed="false" aria-label="Каркасный режим">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l8 5v8l-8 5-8-5V8l8-5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 3v18M4 8l16 8M20 8L4 16" stroke="currentColor" stroke-width="1.2"/></svg>
                 <span>Каркас</span>
               </button>
-              <button type="button" class="tool-btn" id="btnCompare" title="Сравнить две модели рядом" data-tip="Сравнить" aria-pressed="false">
+              <button type="button" class="tool-btn" id="btnCompare" title="Сравнить две модели рядом" data-tip="Сравнить" aria-pressed="false" aria-label="Сравнить две модели">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="8" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M12 3.5v17" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/></svg>
                 <span>Сравнить</span>
               </button>
-              <button type="button" class="tool-btn" id="btnSound" title="Звуки процессов (по умолчанию выключены)" data-tip="Звук: выкл" aria-pressed="false">
+              <button type="button" class="tool-btn" id="btnSound" title="Звуки процессов (по умолчанию выключены)" data-tip="Звук: выкл" aria-pressed="false" aria-label="Звуки процессов">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4a1 1 0 01-1-1v-3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path class="snd-waves" d="M15.5 9a4.2 4.2 0 010 6M18 6.8a7.6 7.6 0 010 10.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                 <span>Звук</span>
               </button>
-              <button type="button" class="tool-btn" id="btnEcg" title="ЭКГ-кривая в ритме сердца" data-tip="ЭКГ" aria-pressed="false">
+              <button type="button" class="tool-btn" id="btnEcg" title="ЭКГ-кривая в ритме сердца" data-tip="ЭКГ" aria-pressed="false" aria-label="ЭКГ-кривая">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12h4l2-5 3 10 2.5-7 1.8 4H22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span>ЭКГ</span>
               </button>
-              <button type="button" class="tool-btn" id="btnReset" title="Сбросить ракурс">
+              <button type="button" class="tool-btn" id="btnReset" title="Сбросить ракурс" aria-label="Сбросить ракурс">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/></svg>
                 <span>Сброс</span>
               </button>
-              <button type="button" class="tool-btn" id="btnFullscreen" title="На весь экран">
+              <button type="button" class="tool-btn" id="btnFullscreen" title="На весь экран" aria-label="На весь экран">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span>Экран</span>
               </button>
-              <button type="button" class="tool-btn" id="btnShareModel" title="Скопировать ссылку на модель">
+              <button type="button" class="tool-btn" id="btnShareModel" title="Скопировать ссылку на модель" aria-label="Скопировать ссылку на модель">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.6" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 10.7l7.4-4.4M8.3 13.3l7.4 4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                 <span>Ссылка</span>
               </button>
@@ -350,7 +368,13 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
 
           <div class="canvas-wrap" id="canvasWrap">
             <div class="stage-shadow" aria-hidden="true"></div>
-            <canvas id="bioCanvas" aria-label="Интерактивная 3D-модель"></canvas>
+            <!-- п.171: канвас — фокусируемая интерактивная зона; п.173: живое описание модели -->
+            <canvas id="bioCanvas" tabindex="0" role="application"
+              aria-label="Интерактивная 3D-модель. Управление с клавиатуры: стрелки или WASD — вращать, + и − — приблизить и отдалить, 0 — сбросить ракурс."
+              aria-describedby="modelA11yDesc"></canvas>
+            <p class="sr-only" id="modelA11yDesc" aria-live="polite"></p>
+            <!-- п.173: объявление выбранной структуры для скринридеров -->
+            <p class="sr-only" id="partA11yLive" role="status" aria-live="polite"></p>
             <div class="filter-chips" id="filterChips" hidden></div>
             <div class="labels-layer" id="labels"></div>
             <div class="part-sheet" id="partSheet" hidden aria-hidden="true" aria-live="polite">
@@ -372,7 +396,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
               </div>
               <label class="sd-search" aria-label="Поиск по всем структурам">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                <input type="search" id="sdSearch" placeholder="Найти среди всех…" autocomplete="off">
+                <input type="search" id="sdSearch" placeholder="Найти среди всех…" autocomplete="off" aria-label="Поиск по всем структурам">
               </label>
               <div class="sd-tabs" id="sdTabs" role="tablist">
                 <button type="button" data-tab="all" class="is-on" aria-selected="true">Все</button>
@@ -390,7 +414,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
               <select id="compareSelect" class="compare-select" aria-label="Вторая модель для сравнения"></select>
               <button type="button" class="compare-close" id="compareClose" aria-label="Закрыть сравнение" data-tip="Закрыть">✕</button>
             </div>
-            <div class="compare-canvas-wrap"><canvas id="compareCanvas" aria-label="Вторая модель"></canvas></div>
+            <div class="compare-canvas-wrap"><canvas id="compareCanvas" tabindex="0" role="application" aria-label="Вторая модель для сравнения. Стрелки — вращать, + и − — масштаб."></canvas></div>
           </div>
 
           <div class="stage-bottom">
@@ -407,7 +431,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
                 <span class="speed-val" id="speedVal">1.0×</span>
               </div>
               <div class="time-row">
-                <button type="button" class="tool-btn" id="btnPause" title="Пауза процессов" data-tip="Пауза" aria-pressed="false">
+                <button type="button" class="tool-btn" id="btnPause" title="Пауза процессов" data-tip="Пауза" aria-pressed="false" aria-label="Пауза процессов">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1.4" fill="currentColor"/></svg>
                   <span>Пауза</span>
                 </button>
@@ -454,7 +478,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
             <div class="parts-head"><span>Структуры модели</span><span class="parts-count" id="partsCount"></span></div>
             <label class="parts-search" aria-label="Поиск по структурам">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              <input type="search" id="partsSearch" placeholder="Найти структуру…" autocomplete="off">
+              <input type="search" id="partsSearch" placeholder="Найти структуру…" autocomplete="off" aria-label="Поиск по структурам">
             </label>
             <div class="parts-list" id="partsList"></div>
           </div>
@@ -554,7 +578,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       </div>
       <div class="glossary-meta">
         <div class="g-progress" id="glossaryProgress"></div>
-        <button type="button" class="btn btn-ghost btn-small" id="glossaryFlashBtn">Карточки 🎴</button>
+        <button type="button" class="btn btn-ghost btn-small" id="glossaryFlashBtn" aria-label="Открыть карточки словаря">Карточки 🎴</button>
       </div>
       <div id="glossaryTermDay"></div>
       <div class="glossary-fav" id="glossaryFav" hidden></div>
@@ -611,7 +635,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         </p>
       </div>
       <nav class="footer-col" aria-label="Изучение">
-        <h4>Изучение</h4>
+        <h3>Изучение</h3>
         <a href="#course">Курс</a>
         <a href="#lab">3D-лаборатория</a>
         <a href="#human">Человек</a>
@@ -619,7 +643,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <a href="#facts">Факты</a>
       </nav>
       <nav class="footer-col" aria-label="Ступени курса">
-        <h4>Ступени курса</h4>
+        <h3>Ступени курса</h3>
         <a href="#course" data-level-link="l1">1 · Клетка — основа жизни</a>
         <a href="#course" data-level-link="l2">2 · Молекулы жизни</a>
         <a href="#course" data-level-link="l3">3 · Микромир</a>
@@ -628,7 +652,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <a href="#exam">Финальная проверка</a>
       </nav>
       <nav class="footer-col" aria-label="Модели в 3D">
-        <h4>Модели в 3D</h4>
+        <h3>Модели в 3D</h3>
         <a href="#lab" data-model="body">Тело человека</a>
         <a href="#lab" data-model="cell">Животная клетка</a>
         <a href="#lab" data-model="plant">Растительная клетка</a>
@@ -640,7 +664,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <a href="#lab" data-model="flower">Цветок</a>
       </nav>
       <nav class="footer-col" aria-label="Проверка">
-        <h4>Проверка</h4>
+        <h3>Проверка</h3>
         <a href="#quiz">Быстрая проверка</a>
         <a href="#course" data-level-link="l1">Тест ступени 1</a>
         <a href="#course" data-level-link="l2">Тест ступени 2</a>
@@ -652,6 +676,15 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       </nav>
     </div>
     <div class="footer-note">Учебный проект для любопытных. Финальный тест — просто тренировка, без оценок.</div>
+    <!-- пп.174/175: режимы доступности — крупный шрифт и высокая контрастность (классы на html, persist) -->
+    <div class="a11y-bar" role="group" aria-label="Режимы доступности">
+      <button type="button" class="a11y-toggle" id="fontToggle" aria-pressed="false">
+        <span aria-hidden="true">Аа</span> Крупный шрифт
+      </button>
+      <button type="button" class="a11y-toggle" id="contrastToggle" aria-pressed="false">
+        <span aria-hidden="true">◐</span> Высокая контрастность
+      </button>
+    </div>
   </footer>
 
   <button type="button" class="to-top" id="toTop" aria-label="Наверх" data-tip="Наверх">
@@ -677,7 +710,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <div class="search-row">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <input type="search" id="siteSearch" placeholder="Модель, структура, урок, термин, факт…" autocomplete="off" aria-label="Поиск по сайту">
-        <button type="button" class="search-esc" data-search-close aria-label="Закрыть поиск">Esc</button>
+        <button type="button" class="search-esc" data-search-close aria-label="Закрыть поиск" aria-keyshortcuts="Escape">Esc</button>
       </div>
       <div class="search-results" id="searchResults"></div>
       <div class="search-hint"><span>«/» — открыть поиск</span><span>1–9 — перейти к разделу</span><span>Esc — закрыть</span></div>

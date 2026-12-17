@@ -856,6 +856,12 @@
     return { x: pr.x, y: pr.y, behind: pr.z > 1 };
   };
   Renderer.prototype.setAutoRotate = function (v) { this.autoRotate = !!v; };
+  /* п.171: шаг вращения с клавиатуры — тот же clamp, что у перетаскивания */
+  Renderer.prototype.nudgeYaw = function (d) { this.goal.yaw += d; this.lastInteract = performance.now(); };
+  Renderer.prototype.nudgePitch = function (d) {
+    this.goal.pitch = Math.max(-1.15, Math.min(1.15, this.goal.pitch + d));
+    this.lastInteract = performance.now();
+  };
   Renderer.prototype.setExplode = function (v) { this.explodeGoal = Math.max(0, Math.min(1, v)); };
 
   /* ---------- видимость частей: изоляция и пресеты-фильтры ---------- */
