@@ -1773,8 +1773,10 @@
     renderGlossaryCats();
     renderTermDay();
     renderFavRow();
-    renderGlossary();
-    renderAll();
+    /* пп.148/157: тяжёлые построения словаря и курса — при приближении секций
+       к вьюпорту, в idle-время; поисковые переходы форсируют сборку через renderGlossary */
+    window.__bioNearView('glossary', 'словарь (110 карточек)', renderGlossary);
+    window.__bioNearView('course', 'курс', renderAll);
     bind();
   }
 

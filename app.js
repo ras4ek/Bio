@@ -7,6 +7,49 @@
 
   function $(id) { return document.getElementById(id); }
 
+  /* ---------- пп.148/155/157: idle-построения и отложенная гидрация секций ---------- */
+  var PERF_DEBUG = location.search.indexOf('debug=perf') >= 0;
+  window.__bioPerfMarks = [];
+  /* Замер фазы построения — попадает в ?debug=perf (п.155) */
+  function timedPhase(name, fn) {
+    var t0 = performance.now();
+    fn();
+    window.__bioPerfMarks.push({ phase: name, ms: Math.round((performance.now() - t0) * 10) / 10 });
+  }
+  /* Тяжёлые построения — в свободное время браузера (п.148) */
+  window.__bioIdle = function (fn) {
+    if (window.requestIdleCallback) return window.requestIdleCallback(fn, { timeout: 1600 });
+    return setTimeout(fn, 120);
+  };
+  /* п.157: построение секции при приближении к вьюпорту (или сразу — если она рядом).
+     Наблюдатели регистрируются после load (styles.css уже применён, макет стабилен —
+     иначе IO ловит «несобранный» макет и строит всё подряд на загрузке).
+     Возвращает форс-функцию: поисковые переходы вызывают её, чтобы собрать секцию до скролла. */
+  window.__bioNearView = function (sectionId, name, fn) {
+    var ran = false;
+    var registered = false;
+    var run = function () {
+      if (ran) return;
+      ran = true;
+      window.__bioIdle(function () { timedPhase(name, fn); });
+    };
+    function register() {
+      if (registered) return;
+      registered = true;
+      var sec = document.getElementById(sectionId);
+      if (!sec || !('IntersectionObserver' in window)) { window.__bioIdle(run); return; }
+      var io = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting) { io.disconnect(); run(); return; }
+        }
+      }, { rootMargin: '35% 0px' });
+      io.observe(sec);
+    }
+    if (document.readyState === 'complete') register();
+    else { window.addEventListener('load', register, { once: true }); setTimeout(register, 2500); }
+    return run;
+  };
+
   /* ---------- градиентные SVG-иконки (вместо декоративных эмодзи) ---------- */
   var SVG_DEFS = '<defs>' +
     '<linearGradient id="ig-bio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa5f8"/><stop offset="1" stop-color="#4a72d9"/></linearGradient>' +
@@ -282,7 +325,29 @@
       if (window.BIO_ANATOMY.reset) window.BIO_ANATOMY.reset();
       loadAnatomy();
     }
-    loadAnatomy();
+    /* пп.153/158: GLB больше не качается при старте страницы. Настоящая загрузка —
+       когда раздел «Человек» или лаборатория приближается к вьюпорту; наведение на
+       пункт «Человек» в навигации запускает prefetch (ответ оседает в кэше SW). */
+    var prefetched = false;
+    function prefetchGLB() {
+      if (prefetched) return;
+      prefetched = true;
+      if (window.__bioPerfMarks) window.__bioPerfMarks.push({ phase: 'prefetch GLB (hover)', ms: 0 });
+      try {
+        /* priority может игнорироваться браузером — это мягкая подсказка */
+        fetch('assets/anatomy-male.glb', { priority: 'low' }).then(function (r) {
+          if (window.__bioPerfMarks) window.__bioPerfMarks.push({ phase: 'prefetch GLB готов', ms: r.status });
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    var humanLinks = document.querySelectorAll('a[href="#human"]');
+    for (var pi = 0; pi < humanLinks.length; pi++) {
+      humanLinks[pi].addEventListener('pointerenter', prefetchGLB);
+      humanLinks[pi].addEventListener('pointerdown', prefetchGLB);
+    }
+    /* первый вызов победит — anatomy.js защищён флагом started */
+    window.__bioNearView('human', 'запуск анатомии', loadAnatomy);
+    window.__bioNearView('lab', 'запуск анатомии (лаборатория)', loadAnatomy);
   })();
   function currentModel() {
     for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === state.modelId) return MODELS[i];
@@ -1752,7 +1817,9 @@
     loadStructData();
     renderTabs();
     renderFactDay();
-    renderFacts();
+    /* пп.148/157: сетка фактов — при приближении раздела «Факты» к вьюпорту, в idle */
+    var buildFacts = window.__bioNearView('facts', 'раздел «Факты»', renderFacts);
+    window.__bioEnsureFacts = buildFacts;
     bindFactSaves();
     renderQuiz();
 
@@ -2521,8 +2588,64 @@
     }
   }
 
+  /* ---------- п.154: оффлайн-индикатор — бейдж при потере сети, тост при восстановлении ---------- */
+  function initNetBadge() {
+    var b = $('netBadge');
+    if (!b) return;
+    window.addEventListener('offline', function () { b.hidden = false; });
+    window.addEventListener('online', function () {
+      b.hidden = true;
+      showToast('Сеть вернулась — работаем онлайн', 'success');
+    });
+    /* стартовое состояние — на случай загрузки уже без сети */
+    if (!navigator.onLine) b.hidden = false;
+  }
+
+  /* ---------- п.156: тост о включении режима производительности (решение принимает engine.js) ---------- */
+  window.addEventListener('biolab:perfmode', function (e) {
+    showToast('Включён режим производительности', 'info');
+  });
+
+  /* ---------- п.155: метрики в консоли при ?debug=perf — один раз после загрузки ---------- */
+  if (PERF_DEBUG) {
+    window.addEventListener('load', function () {
+      var nav = performance.getEntriesByType('navigation')[0];
+      var glb = null;
+      performance.getEntriesByType('resource').forEach(function (r) {
+        if (/anatomy-male\.glb/.test(r.name)) {
+          glb = { start: Math.round(r.startTime), dur: Math.round(r.duration), size: r.transferSize || 0 };
+        }
+      });
+      setTimeout(function () {
+        var frames = 0, t0 = performance.now();
+        function loop() {
+          frames++;
+          if (performance.now() - t0 < 3000) requestAnimationFrame(loop);
+          else {
+            console.log('%c[perf] БиоЛаб — метрики загрузки', 'font-weight:700');
+            if (nav) {
+              console.log('TTFB: ' + Math.round(nav.responseStart - nav.startTime) + ' мс · ' +
+                'DOMContentLoaded: ' + Math.round(nav.domContentLoadedEventEnd) + ' мс · ' +
+                'load: ' + Math.round(nav.loadEventEnd) + ' мс');
+            }
+            console.log('FPS (замер за 3 с после загрузки): ' + Math.round(frames / 3) +
+              (navigator.webdriver ? ' (headless: rAF-ритм не показывает реальный FPS)' : ''));
+            if (glb) console.log('GLB: старт через ' + glb.start + ' мс, загрузка ' + glb.dur + ' мс' +
+              (glb.size ? ', ' + Math.round(glb.size / 1048576 * 10) / 10 + ' МБ по сети' : ' (из кэша)'));
+            (window.__bioPerfMarks || []).forEach(function (m) {
+              console.log('Фаза «' + m.phase + '»: ' + m.ms + ' мс');
+            });
+          }
+        }
+        requestAnimationFrame(loop);
+      }, 1200);
+    }, { once: true });
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initNetBadge);
+  else initNetBadge();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', highlightNextRouteStep);
   else highlightNextRouteStep();
 

@@ -397,6 +397,9 @@
     '  float dRim = max(dot(N, rimDir), 0.0);',
     '  vec3 base = vCol;',
     '  vec3 col = base * (0.34 + 0.56 * dKey + 0.24 * dFill);',
+    /* п.159: каркасные линии и плоские декоративные элементы не считают спекуляр/рим/пульс —
+       однородная ветка по uniform бесплатна для конвейера и экономит три pow() на пиксель */
+    '  if (uFlat < 0.5) {',
     '  /* сглаженный спекуляр: широкий и тихий, не пластиковый */',
     '  vec3 H = normalize(keyDir + V);',
     '  float spec = pow(max(dot(N, H), 0.0), 18.0) * 0.14;',
@@ -408,6 +411,7 @@
     '  float pulse = 0.72 + 0.28 * sin(uTime * 3.2);',
     '  col += mix(base, uHiColor, 0.55) * uHi * pulse;',
     '  col += uHiColor * uHi * rim * 0.85;',
+    '  }',
     '  col += base * uGlow;',
     '  /* каркасный режим: линии — плоский цвет без полного освещения */',
     '  col = mix(col, base * (0.72 + 0.5 * dKey), uFlat);',
@@ -528,7 +532,11 @@
       this._ro = new ResizeObserver(function () { self.resize(); });
       this._ro.observe(canvas);
     }
-    window.addEventListener('resize', function () { self.resize(); });
+    /* п.150: resize — passive-слушатель с rAF-батчингом (не чаще одного раза на кадр) */
+    window.addEventListener('resize', function () {
+      if (self._resizeRaf) return;
+      self._resizeRaf = requestAnimationFrame(function () { self._resizeRaf = null; self.resize(); });
+    }, { passive: true });
     /* рендер стартует только когда канвас в зоне видимости и вкладка активна */
     if (this.inView && this.pageVisible) this.start();
   }
@@ -718,8 +726,8 @@
   Renderer.prototype.resize = function () {
     var rect = this.canvas.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return;
-    /* ограничиваем DPR до 1.5: картинка почти та же, заполнение пикселей заметно меньше */
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    /* п.156: при включённом режиме производительности DPR снижен до 1.0 (см. tick) */
+    var dpr = this.dprOverride || Math.min(window.devicePixelRatio || 1, 1.5);
     var w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
     this.cssW = rect.width; this.cssH = rect.height; this.aspect = rect.width / rect.height; this.dpr = dpr;
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -1055,11 +1063,39 @@
     var self = this;
     if (this.raf) return;
     this.last = performance.now();
+    /* п.156: окно наблюдения FPS — первые 5 с активного рендера */
+    if (this._fpsRealMs === undefined) {
+      this._fpsFrames = 0; this._fpsRealMs = 0; this._fpsDone = false;
+      this.dprOverride = 0; this._perfMode = false;
+      this.debugPerf = location.search.indexOf('debug=perf') >= 0;
+    }
     function tick(now) {
       self.raf = requestAnimationFrame(tick);
-      var dt = Math.min((now - self.last) / 1000, 0.05);
+      var realMs = now - self.last;
+      var dt = Math.min(realMs / 1000, 0.05);
       if (dt < 0) dt = 0;
       self.last = now;
+      /* п.156: FPS-адаптация. Считаем реальные дельты кадров, пока модель реально рендерится.
+         Срабатывание — только на настоящем железе: headless/автоматизированные браузеры
+         (navigator.webdriver) исключены, там ритм rAF отражает не скорость GPU. */
+      if (self.model && !self.paused && !self._fpsDone) {
+        /* паузы > 1 с (сворачивание вкладки, остановка рендера) — не рендер: не портим среднее */
+        if (realMs < 1000) {
+          self._fpsFrames++;
+          self._fpsRealMs += realMs;
+        }
+        if (self._fpsRealMs >= 5000) {
+          self._fpsDone = true;
+          var avgFps = self._fpsFrames / (self._fpsRealMs / 1000);
+          if (self.debugPerf) console.log('[perf] средний FPS за первые 5 с рендера: ' + avgFps.toFixed(1) + ' (webdriver: ' + !!navigator.webdriver + ')');
+          if (avgFps < 30 && avgFps > 0 && !navigator.webdriver) {
+            self._perfMode = true;
+            self.dprOverride = 1.0;
+            self.resize();
+            try { window.dispatchEvent(new CustomEvent('biolab:perfmode', { detail: { fps: Math.round(avgFps) } })); } catch (err) {}
+          }
+        }
+      }
       /* пауза (п.52) и множитель скорости (п.51): камера живёт, время анимаций — нет */
       if (!self.paused) self.time += dt * (self.speed || 1);
       if (!self.model) return;
