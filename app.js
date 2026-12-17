@@ -413,6 +413,42 @@
   /* волна 2: индекс поиска читает части моделей отсюда */
   window.__bioModelParts = builtById;
 
+  /* ---------- п.224: анимированный фавикон во время загрузки GLB ----------
+     Chrome не анимирует SVG-фавиконы, поэтому рисуем 2 кадра на canvas
+     (дуга на разных углах) и переключаем их интервалом; после загрузки
+     возвращаем обычный favicon.svg. */
+  var faviconTimer = null;
+  function setFaviconFrame(angle) {
+    try {
+      var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      var x = c.getContext('2d'); if (!x) return;
+      x.clearRect(0, 0, 64, 64);
+      x.strokeStyle = '#5b8def'; x.lineWidth = 7; x.lineCap = 'round';
+      x.beginPath(); x.arc(32, 32, 22, angle, angle + Math.PI * 1.35); x.stroke();
+      x.fillStyle = '#a78bfa';
+      x.beginPath(); x.arc(32, 32, 9, 0, Math.PI * 2); x.fill();
+      var link = document.querySelector('link[rel="icon"]');
+      if (link) link.href = c.toDataURL('image/png');
+    } catch (e) { /* canvas может быть запрещён политикой — просто не анимируем */ }
+  }
+  function faviconLoading(on) {
+    var link = document.querySelector('link[rel="icon"]');
+    if (!link) return;
+    if (on) {
+      if (faviconTimer) return;
+      var frame = 0;
+      setFaviconFrame(0);
+      faviconTimer = setInterval(function () {
+        frame = 1 - frame;
+        setFaviconFrame(frame ? Math.PI * 0.65 : 0);
+      }, 260);
+    } else {
+      if (!faviconTimer) return;
+      clearInterval(faviconTimer); faviconTimer = null;
+      link.href = 'favicon.svg';
+    }
+  }
+
   /* ---------- реалистичная анатомия: ленивая загрузка GLB ---------- */
   (function () {
     if (!window.BIO_ANATOMY) return;
@@ -420,6 +456,7 @@
     var skel = null;
     function setState(st, pct, loaded) {
       if (st === 'fetch' || st === 'decode') {
+        faviconLoading(true); /* п.224: пока качается/распаковывается — фавикон крутится */
         if (!skel) {
           skel = document.createElement('div');
           skel.className = 'glb-skeleton';
@@ -450,14 +487,17 @@
         return;
       }
       if (st === 'done') {
+        faviconLoading(false); /* п.224: загрузка закончилась — возвращаем статичный фавикон */
         if (skel) { skel.remove(); skel = null; }
         removeLoadError();
         return;
       }
       if (st === 'fail') {
+        faviconLoading(false); /* п.224: при ошибке тоже гасим анимацию */
         if (skel) { skel.remove(); skel = null; }
-        showLoadError('Не удалось загрузить модель анатомии',
-          'Показана упрощённая версия. Проверь соединение — и попробуй ещё раз.',
+        /* п.223: дружелюбная формулировка без технических деталей, кнопка «Повторить» уже в showLoadError */
+        showLoadError('Не получилось загрузить модель',
+          'Проверь интернет и попробуй ещё раз. Пока показываем упрощённую версию — с ней можно учиться.',
           retryAnatomy);
       }
     }
@@ -1370,9 +1410,9 @@
     var f = FACTS[h % FACTS.length];
     var idx = FACTS.indexOf(f);
     var saved = bioSavedFacts().has('fact:' + idx);
-    var RU_M = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    /* п.227: даты — через Intl/toLocaleDateString, чтобы не держать ручные массивы месяцев */
     var dp = day.split('-');
-    var nice = (+dp[2]) + ' ' + (RU_M[(+dp[1]) - 1] || '');
+    var nice = new Date(dp[0] + '-' + dp[1] + '-' + dp[2] + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     host.innerHTML = '<article class="fact-day-card" style="--fc:' + f.color + '">' +
       '<div class="fd-top"><span class="fd-kicker">Факт дня · ' + esc(nice) + '</span>' +
       '<span class="fact-emoji">' + ICONS[f.icon] + '</span></div>' +
@@ -1399,16 +1439,19 @@
       if (dist < 0) dist += 1300; /* перенос через конец года */
       if (dist < nearestDist) { nearestDist = dist; nearest = d; }
     });
-    var RU_M = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    /* п.227: месяца — из Intl, без ручного массива; полная форма для «ближайшей даты» */
+    var fullDate = function (m, d) { return d + ' ' + new Date(2026, m - 1, 15).toLocaleDateString('ru-RU', { month: 'long' }); };
     var sorted = DATES.slice().sort(function (a, b) { return (a.m * 100 + a.d) - (b.m * 100 + b.d); });
     host.innerHTML =
       '<div class="cal-nearest" style="--fc:#4a72d9">' +
       '<span class="cal-kicker">Ближайшая дата</span>' +
       '<b>' + esc(nearest.title) + '</b>' +
-      '<span class="cal-when">' + nearest.d + ' ' + RU_M[nearest.m - 1] + '</span>' +
+      '<span class="cal-when">' + fullDate(nearest.m, nearest.d) + '</span>' +
       '<p>' + esc(nearest.text) + '</p></div>' +
       '<div class="cal-list">' + sorted.map(function (d) {
-        return '<div class="cal-item"><span class="cal-date">' + d.d + ' ' + RU_M[d.m - 1].slice(0, 3) + '</span>' +
+        /* короткая форма месяца — как было: «12 ян» */
+        var short = new Date(2026, d.m - 1, 15).toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '');
+        return '<div class="cal-item"><span class="cal-date">' + d.d + ' ' + short + '</span>' +
           '<div><b>' + esc(d.title) + '</b><p>' + esc(d.text) + '</p></div></div>';
       }).join('') + '</div>';
   }
@@ -2187,10 +2230,48 @@
     var labSection = $('lab');
     var engineStarted = false;
     var GL_ERR = function () {
-      showLoadError('Не удалось запустить 3D',
-        'Похоже, браузер не поддерживает WebGL. Попробуй открыть сайт в Chrome.',
+      /* п.223: без «Error» и технических подробностей — просто что делать.
+         п.234: вместо только тоста — статичная SVG-схема-заглушка в лаборатории,
+         чтобы раздел оставался полезным: остальные разделы работают как обычно. */
+      showLabFallbackSchema();
+      showLoadError('Не получилось включить 3D',
+        'Похоже, этот браузер не умеет WebGL. Попробуй свежий Chrome — и всё получится.',
         retryEngine);
     };
+
+    /* ---------- п.234: статичная SVG-схема вместо 3D при отсутствии WebGL ----------
+       Простая схема животной клетки: стенки-органоиды подписаны, схема кликабельно-неинтерактивна,
+       но раздел лаборатории не выглядит сломанным. */
+    function showLabFallbackSchema() {
+      var wrap = $('canvasWrap');
+      if (!wrap || wrap.querySelector('.lab-fallback')) return;
+      var fb = document.createElement('div');
+      fb.className = 'lab-fallback';
+      fb.setAttribute('role', 'img');
+      fb.setAttribute('aria-label', 'Схема животной клетки: ядро, митохондрия, ЭПС, аппарат Гольджи, рибосомы, лизосома');
+      fb.innerHTML =
+        '<p class="lab-fallback-note">3D недоступно на этом устройстве — вот схема. Остальные разделы сайта работают как обычно.</p>' +
+        '<svg viewBox="0 0 560 340" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs><radialGradient id="fb-cell" cx="0.5" cy="0.45" r="0.75">' +
+        '<stop offset="0" stop-color="#e7effc"/><stop offset="1" stop-color="#c9dcf6"/></radialGradient></defs>' +
+        '<path d="M70 170c0-75 90-115 210-115s210 45 210 115-85 120-210 120S70 245 70 170Z" fill="url(#fb-cell)" stroke="#5b8def" stroke-width="5"/>' +
+        '<ellipse cx="255" cy="168" rx="62" ry="56" fill="#c084fc" opacity="0.55" stroke="#7d5ff0" stroke-width="3"/>' +
+        '<circle cx="255" cy="168" r="16" fill="#7d5ff0" opacity="0.7"/>' +
+        '<text x="255" y="255" text-anchor="middle" font-size="15" fill="#34549e" font-family="sans-serif">ядро</text>' +
+        '<g transform="translate(400,110) rotate(25)"><rect x="-34" y="-17" width="68" height="34" rx="17" fill="#4cc9f0" opacity="0.5" stroke="#2a9fc9" stroke-width="2.5"/>' +
+        '<path d="M-26 0h8m6 0h8m6 0h8m6 0h8" stroke="#2a9fc9" stroke-width="2.5"/></g>' +
+        '<text x="408" y="160" text-anchor="middle" font-size="15" fill="#1c6a8c" font-family="sans-serif">митохондрия</text>' +
+        '<path d="M120 90c40 10 30 34 70 42" fill="none" stroke="#7aa5f8" stroke-width="4"/><path d="M128 76c44 12 34 40 76 50" fill="none" stroke="#7aa5f8" stroke-width="4" opacity="0.6"/>' +
+        '<text x="118" y="66" font-size="15" fill="#34549e" font-family="sans-serif">ЭПС</text>' +
+        '<g fill="#4a72d9"><circle cx="330" cy="240" r="5"/><circle cx="348" cy="232" r="5"/><circle cx="344" cy="250" r="5"/><circle cx="362" cy="242" r="5"/></g>' +
+        '<text x="348" y="274" text-anchor="middle" font-size="15" fill="#34549e" font-family="sans-serif">рибосомы</text>' +
+        '<g transform="translate(150,235)"><path d="M-32 -14h18v-8h18v8h18v8h-18v8h-18v-8h-18Z" fill="#fbbf24" opacity="0.6" stroke="#b45309" stroke-width="2.5"/></g>' +
+        '<text x="150" y="272" text-anchor="middle" font-size="15" fill="#8a5a06" font-family="sans-serif">Гольджи</text>' +
+        '<circle cx="452" cy="212" r="17" fill="#e0365f" opacity="0.45" stroke="#c22748" stroke-width="2.5"/>' +
+        '<text x="452" y="252" text-anchor="middle" font-size="15" fill="#8a2a12" font-family="sans-serif">лизосома</text>' +
+        '</svg>';
+      wrap.appendChild(fb);
+    }
 
     function startEngine() {
       if (engineStarted) return;
@@ -2222,6 +2303,9 @@
       engineStarted = false;
       renderer = null;
       removeLoadError();
+      /* п.234: при удачном ретрае заглушка больше не нужна */
+      var oldFb = document.querySelector('.lab-fallback');
+      if (oldFb) oldFb.remove();
       startEngine();
     }
 
@@ -2908,7 +2992,7 @@
 
     /* появление блоков при скролле (п.5) */
     if ('IntersectionObserver' in window && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-      var els = document.querySelectorAll('.section-head, .quiz-card, .fact-card, .footer-inner, .course-dash, .levels, .glossary-tools, .route-inner');
+      var els = document.querySelectorAll('.section-head, .quiz-card, .fact-card, .course-dash, .levels, .glossary-tools, .route-inner');
       var arr = Array.prototype.slice.call(els);
       arr.forEach(function (el) { el.classList.add('reveal'); });
       var io = new IntersectionObserver(function (entries) {

@@ -1,10 +1,12 @@
 /* БиоЛаб — service worker: офлайн-режим.
    Три кэша (п.169/170):
-   • biolab-v22      — оболочка сайта: precache при установке + навигация;
-   • biolab-glb-v22  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
-   • biolab-rt-v22   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
-   Активация удаляет кэши прошлых версий и сообщает странице об обновлении (п.162). */
-var VERSION = 'v22';
+   • biolab-v23      — оболочка сайта: precache при установке + навигация;
+   • biolab-glb-v23  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
+   • biolab-rt-v23   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
+   Активация удаляет кэши прошлых версий и сообщает странице об обновлении (п.162).
+   П.221: VERSION — единственная точка правды о версии; футер сайта читает её
+   через fetch meta (app.js, initFooterVersion), поэтому бейдж не отстаёт от кэша. */
+var VERSION = 'v23';
 var CACHE = 'biolab-' + VERSION;
 var GLB_CACHE = 'biolab-glb-' + VERSION;
 var RT_CACHE = 'biolab-rt-' + VERSION;
@@ -79,7 +81,8 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // Навигация: сеть с фолбэком на index.html из кэша.
+  /* П.231, стратегия «сеть → кэш» для навигации: свежий HTML всегда из сети
+     (чтобы обновление разошлось сразу), кэш — только офлайн-фолбэк. */
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req, { cache: 'no-cache' }).then(function (res) {
@@ -112,8 +115,9 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // Файлы оболочки — в основной кэш (не подрезается), прочие same-origin
-  // ресурсы — в динамический с LRU-лимитом: stale-while-revalidate.
+  /* П.231, стратегия stale-while-revalidate для файлов оболочки и прочих ресурсов:
+     мгновенно отдаём из кэша (если есть), параллельно обновляем из сети;
+     так офлайн-старт мгновенный, а онлайн через одно обновление становится свежим. */
   var isCore = CORE.indexOf(url.pathname.replace(/^\//, '')) >= 0;
   e.respondWith(
     caches.match(req).then(function (hit) {

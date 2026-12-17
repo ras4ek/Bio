@@ -53,15 +53,16 @@
 
     window.addEventListener('hashchange', function () {
       var h = location.hash.slice(1);
-      if (h && !document.getElementById(h)) {
+      /* п.226: #lesson-* открывает урок — learn.js, не битый якорь */
+      if (h && h.indexOf('lesson-') !== 0 && !document.getElementById(h)) {
         showToast('Раздел не найден', 'error');
         history.replaceState(null, '', location.pathname + location.search);
       }
     });
 
-    /* битый хэш при первом открытии ссылки */
+    /* битый хэш при первом открытии ссылки (п.226: #lesson-* обслуживает learn.js) */
     var initial = location.hash.slice(1);
-    if (initial && !document.getElementById(initial)) {
+    if (initial && initial.indexOf('lesson-') !== 0 && !document.getElementById(initial)) {
       showToast('Раздел не найден', 'error');
       history.replaceState(null, '', location.pathname + location.search);
     }

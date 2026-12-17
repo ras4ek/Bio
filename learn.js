@@ -599,6 +599,8 @@
       '<button type="button" class="btn btn-ghost" data-close>Закрыть</button>' +
       '<span class="lesson-foot-note">Прогресс сохраняется автоматически</span></div></div>';
     openModalEl(el);
+    /* п.226: карточка урока получает читаемый DOM-id (#lesson-cell-theory) */
+    el.id = 'lesson-' + lessonSlug(ls.id);
     buildLessonToc(el, ls.id);
     bindTermTips(el.querySelector('.lesson-body'));
     bindLessonProgress(el, ls);
@@ -803,6 +805,39 @@
   window.__bioFocusGlossary = focusGlossary;
   window.__bioOpenModel = openModel;
   window.__bioToast = toast;
+
+  /* ---------- п.226: человекочитаемые якоря уроков ----------
+     Внутренние id уроков (l1-1) не трогаем: на них завязаны прогресс,
+     тесты и экскурсии. Наружу отдаём slug (#lesson-cell-theory):
+     он стабилен и его удобно sharing-ать. */
+  var LESSON_SLUGS = {
+    'l1-1': 'cell-theory', 'l1-2': 'animal-cell', 'l1-3': 'plant-cell',
+    'l1-4': 'viruses', 'l1-5': 'cell-division',
+    'l2-1': 'dna', 'l2-2': 'genes', 'l2-3': 'gene-to-protein',
+    'l2-4': 'enzymes', 'l2-5': 'cell-breathing',
+    'l3-1': 'bacteria', 'l3-2': 'phages', 'l3-3': 'immunity',
+    'l3-4': 'defense',
+    'l4-1': 'flower', 'l4-2': 'neuron', 'l4-3': 'body-plan',
+    'l4-4': 'nervous-system',
+    'l5-1': 'mendel', 'l5-2': 'mutations', 'l5-3': 'evolution',
+    'l5-4': 'natural-selection', 'l5-5': 'human-origins'
+  };
+  function lessonSlug(id) { return LESSON_SLUGS[id] || id; }
+  function lessonBySlug(slug) {
+    for (var k in LESSON_SLUGS) if (LESSON_SLUGS[k] === slug) return k;
+    return null;
+  }
+  window.__bioLessonSlug = lessonSlug;
+  /* hash вида #lesson-<slug>: открывает урок и ставит DOM-id карточке */
+  function openFromHash() {
+    var h = location.hash.slice(1);
+    if (h.indexOf('lesson-') !== 0) return false;
+    var id = lessonBySlug(h.slice(7));
+    if (!id) return false;
+    openLesson(id);
+    return true;
+  }
+  window.addEventListener('hashchange', openFromHash);
 
   /* волна 8, п.134: «Мои факты» пополняются из раздела «Факты» — общий мост */
   window.__bioSavedFacts = {
@@ -1414,11 +1449,11 @@
       }).join('') + '</div>';
   }
 
-  /* п.126: термин дня — seed от даты в хранилище, меняется ежедневно */
-  var RU_MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  /* п.126: термин дня — seed от даты в хранилище, меняется ежедневно.
+     п.227: дата — через toLocaleDateString('ru-RU'), без ручного массива месяцев */
   function fmtDateRu(iso) {
     var p = iso.split('-');
-    return (+p[2]) + ' ' + (RU_MONTHS[(+p[1]) - 1] || '');
+    return new Date(+p[0], (+p[1]) - 1, +p[2]).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
   }
   function termOfDay() {
     var day = gloss.day || todayISO();
@@ -1795,6 +1830,8 @@
     window.__bioNearView('glossary', 'словарь (110 карточек)', renderGlossary);
     window.__bioNearView('course', 'курс', renderAll);
     bind();
+    /* п.226: ссылка вида #lesson-dna открывает урок сразу после загрузки */
+    if (location.hash) setTimeout(openFromHash, 120);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

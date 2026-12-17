@@ -7,6 +7,21 @@
   <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
   <meta name="description" content="БиоЛаб — курс биологии от нуля до профи: 5 ступеней, 23 урока, 13 интерактивных 3D-моделей, тесты, словарь и тренировочный тест. Работает офлайн.">
   <title>БиоЛаб — биология от нуля до профи</title>
+  <!-- п.225: OG-мета для превью ссылок в мессенджерах и соцсетях -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="БиоЛаб">
+  <meta property="og:title" content="БиоЛаб — биология от нуля до профи">
+  <meta property="og:description" content="Интерактивный курс биологии: 23 урока, 13 3D-моделей, тесты и словарь. Бесплатно, без регистрации, работает офлайн.">
+  <meta property="og:image" content="https://ras4ek.github.io/Bio/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="БиоЛаб — интерактивная биология с 3D-моделями">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:url" content="https://ras4ek.github.io/Bio/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="БиоЛаб — биология от нуля до профи">
+  <meta name="twitter:description" content="Интерактивный курс биологии: 23 урока, 13 3D-моделей, тесты и словарь. Бесплатно, без регистрации, работает офлайн.">
+  <meta name="twitter:image" content="https://ras4ek.github.io/Bio/og-image.png">
   <script>
     /* пп. 2–3: тема применяется до первой отрисовки, чтобы не мигать светлым */
     (function () {
@@ -23,6 +38,38 @@
     })();
   </script>
   <link rel="icon" href="favicon.svg">
+  <!-- п.235: старый браузер — дружелюбный баннер сверху; сайт при этом не падает -->
+  <script>
+    (function () {
+      function ok() {
+        try {
+          /* обязательные основы: optional chaining не проверяем (сам факт его отсутствия
+             уже уронил бы синтаксис), проверяем то, на чём реально держится сайт */
+          if (!window.WebGLRenderingContext) return false;
+          var c = document.createElement('canvas');
+          var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+          if (!gl) return false;
+          if (!window.Promise || !window.fetch || !window.IntersectionObserver) return false;
+          return true;
+        } catch (e) { return false; }
+      }
+      function banner() {
+        try {
+          var b = document.createElement('div');
+          b.className = 'old-browser-banner';
+          b.setAttribute('role', 'status');
+          b.innerHTML = 'Обнови браузер, чтобы увидеть 3D-модели: этот немного устарел. Сайт всё равно откроется.';
+          document.documentElement.appendChild(b);
+        } catch (e) { /* даже баннер не вышел — молча живём дальше */ }
+      }
+      if (!ok()) {
+        var done = false;
+        if (document.body) banner();
+        else window.addEventListener('DOMContentLoaded', function () { if (!done) { done = true; banner(); } });
+        window.addEventListener('load', function () { if (!done) { done = true; banner(); } });
+      }
+    })();
+  </script>
   <!-- п.146: preload ключевых ресурсов; критический CSS инлайнен ниже -->
   <link rel="preload" href="styles.css" as="style">
   <link rel="preload" href="app.js" as="script">
@@ -725,6 +772,17 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
   </main>
 
   <footer class="site-footer">
+    <!-- п.222: «Что новое» — последние волны улучшений -->
+    <section class="footer-whats-new" id="whats-new" aria-labelledby="whatsNewTitle">
+      <h3 id="whatsNewTitle">Что нового</h3>
+      <ul class="whats-new-list">
+        <li><b>Волна 14 · декабрь 2026</b> — полировка: редактура текстов, версия в футере, «Что нового», OG-превью ссылок, дружелюбные ошибки загрузки, README и чек-лист проверок.</li>
+        <li><b>Волна 13 · декабрь 2026</b> — контент: новые уроки, разделы «Генетика», «Экология» и «Эволюция», модели лёгких и почки, цикл вируса, словарь до 155 терминов, календарь научных дат.</li>
+        <li><b>Волна 12 · декабрь 2026</b> — мобильный UX: свайпы вкладок и шторок, нижняя панель, аудит ширины от 360px, вибрация при ошибках, возврат скролла.</li>
+        <li><b>Волна 11 · декабрь 2026</b> — доступность: управление 3D с клавиатуры, ARIA-метки, крупный шрифт и высокая контрастность, reduced-motion.</li>
+        <li><b>Волна 10 · декабрь 2026</b> — офлайн-режим и PWA: установка на устройство, кэширование моделей, тост о новой версии.</li>
+      </ul>
+    </section>
     <div class="footer-cols footer-cols--sitemap">
       <div class="footer-brand">
         <span class="brand-text">Био<span>Лаб</span></span>
@@ -732,7 +790,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <p class="footer-attribution">Реалистичная модель тела — <a href="https://github.com/MervinR07/open-anatomy-3d" target="_blank" rel="noopener">Open Anatomy 3D</a> на основе <a href="https://github.com/Z-Anatomy" target="_blank" rel="noopener">Z-Anatomy</a> и BodyParts3D, лицензия <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
         <p class="footer-project">
           <a href="https://github.com/ras4ek/Bio" target="_blank" rel="noopener">GitHub репозитория</a>
-          <span class="footer-version"><i></i>v1.0</span>
+          <span class="footer-version" id="footerVersion" title="Версия сборки — синхронизирована с кэшем service worker"><i></i><span id="footerVersionText">v23</span> · декабрь 2026</span>
           <span>© <span id="footerYear">2026</span> БиоЛаб</span>
         </p>
         <p class="footer-install">

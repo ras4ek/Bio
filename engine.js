@@ -366,7 +366,12 @@
     superellipsoid: primSuperEllipsoid
   };
 
-  /* ---------- шейдеры ---------- */
+  /* ---------- шейдеры ----------
+     П.231: вершинный шейдер простой — модельная матрица, нормаль и цвет идут во фрагментный.
+     Фрагментный: точечное освещение считается на ПИКСЕЛЕ (а не на вершине), чтобы гранёные
+     процедурные модели (цилиндры, суперэллипсоиды из models.js) выглядели круглыми даже
+     на низкополигональных сетках. Точность — highp там, где GPU умеет (иначе дешёвые
+     мобильные чипы дают полосы на градиентах освещения). */
   var VS_MAIN = [
     'attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol;',
     'uniform mat4 uModel; uniform mat4 uVP; uniform mat3 uNM;',
@@ -726,7 +731,11 @@
   Renderer.prototype.resize = function () {
     var rect = this.canvas.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) return;
-    /* п.156: при включённом режиме производительности DPR снижен до 1.0 (см. tick) */
+    /* п.156: при включённом режиме производительности DPR снижен до 1.0 (см. tick).
+       п.231: DPR ограничен 1.5, а не натуральным значением (на телефонах бывает 3–4):
+       выше 1.5 разрешение буфера растёт квадратично (w*dpr × h*dpr фрагментов),
+       а заметной глазу разницы на маленьких моделях нет — зато филлрейт экономится
+       в 2–7 раз на слабых устройствах. */
     var dpr = this.dprOverride || Math.min(window.devicePixelRatio || 1, 1.5);
     var w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
     this.cssW = rect.width; this.cssH = rect.height; this.aspect = rect.width / rect.height; this.dpr = dpr;

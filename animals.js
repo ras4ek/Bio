@@ -407,7 +407,6 @@
         '<span class="a-tick-name" style="top:' + top + 'px;' +
         'left:' + (x0 - p).toFixed(0) + 'px;text-align:left;white-space:nowrap">' + esc(s.name) + '</span></button>';
     }).join('');
-    function x0px(p, w) { return Math.max(0, Math.min(p - w / 2, SCALE_W - w)); }
     return '<div class="a-scale-wrap"><div class="a-scale-head"><b>Шкала размеров</b>' +
       '<span>от колибри до синего кита — нажмите на метку, чтобы открыть карточку</span></div>' +
       '<div class="a-scale"><div class="a-scale-inner"><div class="a-scale-bar"></div>' + ticks + '</div></div></div>';
