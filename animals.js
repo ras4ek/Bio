@@ -573,6 +573,7 @@
     modal.className = 'modal';
     modal.innerHTML = '<div class="modal-backdrop" data-close></div>' +
       '<div class="modal-card a-modal" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + '">' +
+      '<div class="sheet-grabber" aria-hidden="true"></div>' +
       '<button type="button" class="modal-close" data-close aria-label="Закрыть">×</button>' +
       '<div class="a-modal-head"><div class="a-modal-art">' + silhouette(s.sil, 'sp-sil sp-sil-lg') + '</div>' +
       '<div class="a-modal-title"><span class="sp-group">' + esc(s.group) + '</span>' +
@@ -593,6 +594,10 @@
     var card = modal.querySelector('.modal-card');
     if (window.__bioFocusDialog && card) window.__bioFocusDialog(card);
     requestAnimationFrame(function () { modal.classList.add('is-open'); });
+    /* п.186: свайп вниз по ручке закрывает модалку животного */
+    if (window.__bioSheetSwipe) {
+      window.__bioSheetSwipe(modal.querySelector('.modal-card'), function () { closeAnimal(modal); });
+    }
     modal.addEventListener('click', function (e) {
       var lab = e.target.closest('[data-lab-model]');
       if (lab) {

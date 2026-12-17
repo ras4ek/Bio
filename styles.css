@@ -264,9 +264,17 @@ button { font-family: inherit; }
 @keyframes floatChip { from { transform: translateY(-5px); } to { transform: translateY(6px); } }
 
 /* вкладки моделей: на десктопе — перенос строк, все 8 видны; на мобильном — лента с видимым краем */
-.model-tabs {
-  display: flex; flex-wrap: wrap; gap: 9px; padding: 2px 2px 8px; margin-bottom: 12px;
+.model-tabs-wrap { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.model-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 9px; padding: 2px 2px 8px; }
+.tab-arrow {
+  display: none; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid var(--line); background: rgba(var(--surface-rgb), .9); color: var(--text-2);
+  font-size: 22px; line-height: 1; cursor: pointer; align-items: center; justify-content: center;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
+.tab-arrow:hover { color: var(--ink); background: var(--surface-solid); }
+.tab-arrow:active { transform: scale(.94); }
 .model-tab {
   flex: none; display: inline-flex; align-items: center; gap: 8px;
   padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line);
@@ -288,6 +296,8 @@ button { font-family: inherit; }
 
 /* мобильный: лента с подглядыванием следующей вкладки и градиентным фейдом */
 @media (max-width: 719px) {
+  .model-tabs-wrap { gap: 4px; }
+  .tab-arrow { display: inline-flex; }
   .model-tabs {
     flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
@@ -418,6 +428,8 @@ button { font-family: inherit; }
     border-color var(--t) var(--ease);
   pointer-events: none;
 }
+/* п.186: ручка-граббер шторок — по умолчанию скрыта, видна на мобильном */
+.sheet-grabber { display: none; }
 .part-sheet.is-open { opacity: 1; transform: none; pointer-events: auto; }
 .part-sheet::before {
   content: ''; position: absolute; top: 8px; left: 50%; width: 38px; height: 4px; margin-left: -19px;
@@ -1369,7 +1381,7 @@ body:has(.canvas-wrap.sheet-open) .to-top { opacity: 0; pointer-events: none; }
 /* ---------- мобильные устройства: тап-зоны и читаемость ---------- */
 @media (max-width: 620px) {
   .tool-btn { min-height: 44px; }
-  .zoom-controls button { width: 44px; height: 44px; border-radius: var(--r-md); }
+  .zoom-controls button { width: 48px; height: 48px; border-radius: var(--r-md); } /* п.199: ≥48px */
   .ps-close { width: 44px; height: 44px; }
   .model-tab { min-height: 44px; padding: 11px 16px; }
   .part-chip { min-height: 44px; padding: 8px 11px; }
@@ -1572,6 +1584,11 @@ button:disabled { cursor: not-allowed; }
 }
 /* в шапке тултип не помещается сверху — показываем снизу */
 .site-header [data-tip]::after { bottom: auto; top: calc(100% + 10px); }
+/* на мобильном тултипы отключены: nowrap-строка расширяет scrollWidth,
+   а hover-подсказка бесполезна для тач-экрана (п.194) */
+@media (max-width: 768px) {
+  [data-tip]::after { display: none; }
+}
 
 /* скелетоны загрузки (п.4) вместо спиннеров */
 .skel {
@@ -2836,4 +2853,146 @@ mark {
   .a-modal-title { text-align: center; }
   .a-stats { grid-template-columns: repeat(2, 1fr); }
   .a-modal-art { width: 100%; }
+}
+
+/* ============================================================
+   ВОЛНА 12: МОБИЛЬНЫЙ UX (пп. 185–202)
+   ============================================================ */
+
+/* п.186: видимая ручка-граббер у шторок на мобильном.
+   На десктопе .sheet-grabber скрыт (базовый стиль выше). */
+@media (max-width: 719px) {
+  .part-sheet .sheet-grabber,
+  .struct-drawer .sheet-grabber,
+  .modal-card .sheet-grabber {
+    display: block; flex: none;
+    width: 44px; height: 22px; margin: 0 auto;
+    position: relative; z-index: 3;
+    touch-action: none; /* жест свайпа вниз — наш, не скролл страницы */
+  }
+  .part-sheet .sheet-grabber::after,
+  .struct-drawer .sheet-grabber::after,
+  .modal-card .sheet-grabber::after {
+    content: ''; position: absolute; left: 50%; top: 9px; width: 40px; height: 5px;
+    margin-left: -20px; border-radius: var(--r-xl);
+    background: rgba(var(--ink-rgb), .22);
+  }
+  /* у карточки-шторки граббер заменяет декоративный ::before */
+  .part-sheet::before { display: none; }
+  .part-sheet .ps-close { top: 6px; }
+  .modal-card .sheet-grabber { margin-top: 4px; }
+}
+
+/* п.189: липкая нижняя панель инструментов лаборатории (только мобильный) */
+.lab-bottom-bar { display: none; }
+@media (max-width: 719px) {
+  .lab-bottom-bar {
+    position: sticky; bottom: 0; z-index: 20;
+    display: flex; gap: 4px; justify-content: space-between;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: rgba(var(--surface-rgb), .94);
+    border-top: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  .lb-btn {
+    flex: 1 1 0; min-width: 0; min-height: 48px;
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border: 1px solid transparent; border-radius: var(--r-sm);
+    background: transparent; color: var(--text-2);
+    font: inherit; font-size: 10px; font-weight: 700; cursor: pointer;
+    transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  }
+  .lb-btn:active { background: rgba(var(--ink-rgb), .07); }
+  .lb-btn[aria-pressed="true"] { color: var(--accent-deep); background: rgba(122, 165, 248, .12); }
+  [data-theme='dark'] .lb-btn[aria-pressed="true"] { color: var(--cyan); }
+}
+
+/* п.200: тосты на мобильном — над липкой нижней панелью лаборатории */
+@media (max-width: 719px) {
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .net-badge { bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* п.188: крупные чипы фильтров — горизонтальная лента с видимым обрезом */
+@media (max-width: 620px) {
+  .filter-chips {
+    flex-wrap: nowrap; overflow-x: auto; gap: 7px;
+    right: 0; /* обрез справа — сигнал «есть ещё» */
+    padding-right: 34px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent);
+  }
+  .filter-chips::-webkit-scrollbar { display: none; }
+  .filter-chip { min-height: 44px; padding: 8px 15px; font-size: var(--fs-13); flex: none; }
+  .a-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .a-chips::-webkit-scrollbar { display: none; }
+  .a-chip { min-height: 44px; padding: 10px 18px; flex: none; }
+  .h-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .h-chips::-webkit-scrollbar { display: none; }
+  .h-chip { min-height: 44px; padding: 10px 16px; flex: none; }
+  .cat-chip { min-height: 44px; padding: 10px 15px; }
+  .human-tab { min-height: 44px; }
+}
+
+/* п.193: шторка «Все структуры» — одна колонка, крупные строки, липкий поиск */
+@media (max-width: 720px) {
+  .struct-drawer { max-height: 76%; }
+  .sd-row { min-height: 52px; padding: 8px 10px; }
+  .sd-name { font-size: var(--fs-14); }
+  .sd-ico { width: 40px; height: 40px; display: grid; place-items: center; font-size: 16px; }
+  .sd-search { position: sticky; top: 0; z-index: 2; background: var(--surface-solid); margin: 0; }
+  .sd-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sd-tabs::-webkit-scrollbar { display: none; }
+  .sd-tabs button { min-height: 40px; flex: none; }
+}
+
+/* п.190: защита от случайного зума страницы — интерактивные элементы без dbl-tap zoom */
+.btn, .tool-btn, .lb-btn, .model-tab, .filter-chip, .legend-chip, .cat-chip, .a-chip, .h-chip,
+.human-tab, .quiz-opt, .part-chip, .sd-row, .sd-ico, .sd-tabs button, .ps-nav, .ps-close,
+.zoom-controls button, .tab-arrow, .hotspot, .mm-item, .mm-link, .burger, .search-toggle,
+.theme-toggle, .to-top, .fact-save, .term-chip, .a-btn, .lesson-tool, .lesson-pn-btn {
+  touch-action: manipulation;
+}
+/* базовое покрытие для остальных интерактивных элементов (ссылки карточек,
+   строки уроков, чипы шагов и т.д.) — двойной тап не должен зумить страницу */
+a, button, input, select, textarea, [role='button'] {
+  touch-action: manipulation;
+}
+
+/* п.201: landscape на телефоне — канвас выше, панель компактнее */
+@media (max-width: 950px) and (orientation: landscape) and (pointer: coarse) {
+  .canvas-wrap { height: max(62vh, 300px); }
+  .stage-top { padding: 8px 12px 6px; }
+  .stage-titles h3 { font-size: var(--fs-16); }
+  .stage-tools .tool-btn span { display: none; }
+  .tool-btn { padding: 7px; min-height: 40px; }
+  .lab-bottom-bar { position: static; padding: 4px 8px 4px; }
+  .lb-btn { flex-direction: row; min-height: 40px; font-size: 11px; }
+  .lb-btn span { display: none; }
+  .info-panel { max-height: 52vh; overflow-y: auto; }
+  .parts-list { max-height: 110px; }
+  .model-tab { min-height: 40px; padding: 8px 13px; font-size: var(--fs-13); }
+}
+
+/* п.194: аудит 360px — ничего не вылезает за вьюпорт */
+@media (max-width: 380px) {
+  .model-tabs-wrap { gap: 3px; }
+  .tab-arrow { width: 34px; height: 34px; font-size: 19px; }
+  .model-tab { padding: 10px 13px; font-size: var(--fs-13); }
+  .site-header { padding: 9px 12px; gap: 8px; }
+  .hero, .section { padding-left: 12px; padding-right: 12px; }
+  .stage-top { padding: 11px 10px 8px; }
+  .stage-tools { gap: 4px; }
+  .lb-btn { font-size: 9px; }
+  .a-stat b { font-size: var(--fs-13); }
+  .quiz-opt { padding: 11px 11px; }
+  .fact-day-card { padding: 16px 14px 14px; }
+  .modal-card { max-width: 100vw; }
+  .a-modal-head { padding: 14px 12px 10px; }
+  .a-modal-body { padding: 12px 14px 16px; }
+  .glossary-card { padding: 10px 11px; }
+  .lesson-head { padding-left: 14px; padding-right: 14px; }
+  .lesson-body { padding-left: 14px; padding-right: 14px; }
 }

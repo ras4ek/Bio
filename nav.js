@@ -43,7 +43,11 @@
         return;
       }
       e.preventDefault();
-      target.scrollIntoView({ behavior: smoothPref(), block: 'start' });
+      /* п.198: если для раздела есть сохранённая позиция — возвращаемся сразу
+         в неё (без smooth-анимации, чтобы не спорить с якорным скроллом) */
+      if (!restoreSectionScroll(id)) {
+        target.scrollIntoView({ behavior: smoothPref(), block: 'start' });
+      }
       history.pushState(null, '', '#' + id);
     });
 
@@ -569,6 +573,93 @@
     });
   }
 
+  /* ================= п.187: свайп «назад» от левого края =================
+     Свайп от левого края экрана возвращает к предыдущему разделу.
+     Пороги подобраны так, чтобы не конфликтовать с системным жестом «назад»
+     (п.195: системный край приоритетнее — стартуем не от самого края, а от 20px). */
+  function initEdgeSwipeBack() {
+    if (!window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+    var SECT_ORDER = ['course', 'lab', 'human', 'animals', 'quiz', 'exam', 'glossary', 'facts'];
+    var startX = null, startY = null, valid = false;
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { startX = null; return; }
+      var t = e.touches[0];
+      /* 20px от края — оставляем системную зону жеста системой */
+      if (t.clientX > 34) { startX = null; return; }
+      var tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') { startX = null; return; }
+      startX = t.clientX; startY = t.clientY; valid = true;
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (startX === null || !valid) { startX = null; return; }
+      var t = e.changedTouches[0];
+      var sx = startX;
+      startX = null;
+      if (!t) return;
+      var dx = t.clientX - sx, dy = t.clientY - startY;
+      if (dx < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      if (overlayOpen()) return;
+      /* текущий раздел — по позиции скролла: ближайший к верху экрана */
+      var current = null;
+      for (var i = 0; i < SECT_ORDER.length; i++) {
+        var el = document.getElementById(SECT_ORDER[i]);
+        if (!el) continue;
+        var r = el.getBoundingClientRect();
+        if (r.top <= window.innerHeight * 0.5 && r.bottom > window.innerHeight * 0.2) { current = SECT_ORDER[i]; break; }
+      }
+      if (!current) return;
+      var idx = SECT_ORDER.indexOf(current);
+      if (idx <= 0) return;
+      navigateEntry(SECT_ORDER[idx - 1]);
+      showToast('Назад: ' + sectionName(SECT_ORDER[idx - 1]), 'info');
+    }, { passive: true });
+  }
+
+  /* ================= п.198: сохранение позиции скролла раздела =================
+     Перед уходом из раздела (урок/животное/переход) — запоминаем scrollY раздела
+     в sessionStorage; при возврате по якорю — восстанавливаем. */
+  var SCROLL_KEY = 'biolab.scrollpos.v1';
+  function saveSectionScrolls() {
+    try {
+      var d = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || '{}');
+      var secs = document.querySelectorAll('section.section[id]');
+      for (var i = 0; i < secs.length; i++) {
+        var r = secs[i].getBoundingClientRect();
+        /* раздел в кадре — фиксируем его текущую позицию.
+           Сдвиг внутри секции = scrollY - topAbs = -r.top (r.top viewport-relative) */
+        if (r.top < window.innerHeight * 0.5 && r.bottom > window.innerHeight * 0.2) {
+          d[secs[i].id] = Math.max(0, -Math.round(r.top));
+        }
+      }
+      sessionStorage.setItem(SCROLL_KEY, JSON.stringify(d));
+    } catch (e) {}
+  }
+  function restoreSectionScroll(id) {
+    try {
+      var d = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || '{}');
+      if (typeof d[id] !== 'number') return false;
+      var el = document.getElementById(id);
+      if (!el) return false;
+      var top = el.getBoundingClientRect().top + window.pageYOffset;
+      window.scrollTo({ top: top + d[id], behavior: 'auto' });
+      return true;
+    } catch (e) { return false; }
+  }
+  function initScrollRestore() {
+    /* сохраняем позицию перед любым переходом по якорю и при уходе со страницы */
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('a[href^="#"]');
+      if (a) saveSectionScrolls();
+    }, true);
+    window.addEventListener('pagehide', saveSectionScrolls);
+    /* восстановление: после перехода по хэшу даём якорю отработать, потом доскролливаем */
+    window.addEventListener('hashchange', function () {
+      var h = location.hash.slice(1);
+      if (!h || !document.getElementById(h)) return;
+      setTimeout(function () { restoreSectionScroll(h); }, 450);
+    });
+  }
+
   /* ================= запуск ================= */
   function init() {
     initAnchors();
@@ -579,6 +670,8 @@
     initShare();
     initFooterLinks();
     renderRecent();
+    initEdgeSwipeBack(); /* п.187 */
+    initScrollRestore(); /* п.198 */
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

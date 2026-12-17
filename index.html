@@ -291,7 +291,11 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
         <p>Одиннадцать моделей: тело человека целиком — кости, органы и сосуды, — плюс сердце, глаз, клетки, ДНК и другие. Нажми на любую часть — карточка с описанием появится прямо на модели, а ползунок «Разобрать» разъедет части в стороны.</p>
       </div>
 
-      <div class="model-tabs" id="modelTabs" role="tablist" aria-label="3D-мод�модели"></div>
+      <div class="model-tabs-wrap">
+        <button type="button" class="tab-arrow" id="tabPrev" aria-label="Предыдущая модель">‹</button>
+        <div class="model-tabs" id="modelTabs" role="tablist" aria-label="3D-модели"></div>
+        <button type="button" class="tab-arrow" id="tabNext" aria-label="Следующая модель">›</button>
+      </div>
 
       <div class="lab-grid">
         <div class="stage-card" id="stageCard">
@@ -378,6 +382,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
             <div class="filter-chips" id="filterChips" hidden></div>
             <div class="labels-layer" id="labels"></div>
             <div class="part-sheet" id="partSheet" hidden aria-hidden="true" aria-live="polite">
+              <div class="sheet-grabber" aria-hidden="true"></div>
               <button type="button" class="ps-close" id="partSheetClose" data-ps-close aria-label="Закрыть карточку" data-tip="Закрыть">×</button>
               <div class="part-sheet-body" id="partSheetBody"></div>
             </div>
@@ -389,6 +394,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
             <img class="iso-thumb" id="isoThumb" alt="Кадр до изоляции — клик вернёт полную модель" title="Вернуть полную модель" hidden>
             <canvas class="ecg-canvas" id="ecgCanvas" hidden aria-label="ЭКГ-кривая"></canvas>
             <div class="struct-drawer" id="structDrawer" hidden aria-hidden="true" aria-label="Все структуры модели">
+              <div class="sheet-grabber" aria-hidden="true"></div>
               <div class="sd-head">
                 <b>Все структуры</b>
                 <span class="sd-count" id="sdCount"></span>
@@ -483,6 +489,20 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
             <div class="parts-list" id="partsList"></div>
           </div>
         </aside>
+      </div>
+
+      <!-- п.189: липкая нижняя панель инструментов (только мобильный, через CSS) -->
+      <div class="lab-bottom-bar" id="labBottomBar" role="toolbar" aria-label="Быстрые инструменты лаборатории">
+        <button type="button" class="lb-btn" id="lbReset" aria-label="Сбросить ракурс">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/></svg><span>Сброс</span></button>
+        <button type="button" class="lb-btn" id="lbXray" aria-pressed="false" aria-label="Рентген — полупрозрачная кожа">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12h3M19 12h3M5 5h14v14H5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/><path d="M9 15.5c1.8 1.4 3.2 1.4 6 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Рентген</span></button>
+        <button type="button" class="lb-btn" id="lbSound" aria-pressed="false" aria-label="Звуки процессов">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4a1 1 0 01-1-1v-3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 9a4.2 4.2 0 010 6M18 6.8a7.6 7.6 0 010 10.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Звук</span></button>
+        <button type="button" class="lb-btn" id="lbEcg" aria-pressed="false" aria-label="ЭКГ-кривая">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12h4l2-5 3 10 2.5-7 1.8 4H22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ЭКГ</span></button>
+        <button type="button" class="lb-btn" id="lbShot" aria-label="Скриншот модели (PNG)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="2"/></svg><span>Снимок</span></button>
       </div>
     </section>
 

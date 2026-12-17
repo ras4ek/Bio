@@ -645,6 +645,46 @@
     }
   }
 
+  /* ---------- п.185: свайп по ленте вкладок листает модели + стрелки ‹ › ----------
+     Канвас не трогаем: его горизонтальный свайп вращает модель. Слушаем только ленту. */
+  function tabStep(dir) {
+    var idx = -1;
+    for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === state.modelId) { idx = i; break; }
+    if (idx < 0) return;
+    var next = (idx + dir + MODELS.length) % MODELS.length;
+    setModel(MODELS[next].id);
+    /* активную вкладку — в зону видимости ленты */
+    var strip = $('modelTabs');
+    var btn = strip && strip.querySelectorAll('.model-tab')[next];
+    if (btn && btn.scrollIntoView) btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+  function initTabSwipe() {
+    var strip = $('modelTabs');
+    if (!strip) return;
+    var prev = $('tabPrev'), next = $('tabNext');
+    if (prev) prev.addEventListener('click', function () { tabStep(-1); });
+    if (next) next.addEventListener('click', function () { tabStep(1); });
+    /* свайп по ленте: короткий быстрый жест — перелистнуть модель;
+       длинный медленный — обычная прокрутка ленты (не мешаем) */
+    var startX = 0, startY = 0, startT = 0, tracking = false;
+    strip.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { tracking = false; return; }
+      tracking = true;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY; startT = Date.now();
+    }, { passive: true });
+    strip.addEventListener('touchend', function (e) {
+      if (!tracking) return;
+      tracking = false;
+      var t = e.changedTouches[0];
+      if (!t) return;
+      var dx = t.clientX - startX, dy = t.clientY - startY, dt = Date.now() - startT;
+      /* порог: 48px по горизонтали, вертикаль < 40px, быстрее 500мс */
+      if (dt < 500 && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        tabStep(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+  }
+
   /* ---------- список структур ---------- */
   var partsQuery = '';
   function renderChips() {
@@ -726,6 +766,34 @@
     stopCardFollow();
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(function () { sheet.hidden = true; }, 320);
+  }
+
+  /* ---------- п.186: свайп вниз по ручке закрывает шторку (порог ~60px) ---------- */
+  function bindSheetSwipe(sheetEl, onClose) {
+    if (!sheetEl) return;
+    var startY = 0, startX = 0, active = false;
+    var grab = sheetEl.querySelector('.sheet-grabber') || sheetEl;
+    grab.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { active = false; return; }
+      active = true;
+      startY = e.touches[0].clientY; startX = e.touches[0].clientX;
+    }, { passive: true });
+    grab.addEventListener('touchmove', function (e) {
+      if (!active) return;
+      var dy = e.touches[0].clientY - startY;
+      if (dy > 0) sheetEl.style.transform = 'translateY(' + dy + 'px)';
+    }, { passive: true });
+    grab.addEventListener('touchend', function (e) {
+      if (!active) return;
+      active = false;
+      var t = e.changedTouches[0];
+      var dy = t ? t.clientY - startY : 0;
+      var dx = t ? t.clientX - startX : 0;
+      sheetEl.style.transform = '';
+      /* вниз ≥60px и без большого горизонтального увода */
+      if (dy >= 60 && dy > Math.abs(dx) * 1.5) onClose();
+    }, { passive: true });
+    grab.addEventListener('touchcancel', function () { active = false; sheetEl.style.transform = ''; }, { passive: true });
   }
 
   function sheetShow() {
@@ -1430,6 +1498,8 @@
       quiz.streak = 0;
       quiz.wrong.push(q);
       if (quiz.lives) quiz.lives--;
+      /* п.197: вибрация при неверном ответе — только там, где есть vibrate (мобильные) */
+      if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
     }
     if (q.m) {
       var acc = quiz.topicAcc[q.m] || (quiz.topicAcc[q.m] = { ok: 0, n: 0 });
@@ -1861,6 +1931,7 @@
     var target = quizFind.order[quizFind.i];
     var ok = part.id === target;
     if (ok) quizFind.score++;
+    else if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} } /* п.197 */
     quizFind.phase = 'feedback';
     quizFind.lastOk = ok;
     quizFind.pickedName = part.name;
@@ -2014,6 +2085,8 @@
 
     /* API для других разделов: открыть модель в лаборатории по id */
     window.__bioSetModel = setModel;
+    /* п.186: общий свайп-закрыватель шторок (использует animals.js для модалки животного) */
+    window.__bioSheetSwipe = bindSheetSwipe;
 
     /* кнопка «Подписи» — постоянный режим; её состояние — единственный флаг */
     var btnLabels = $('btnLabels');
@@ -2036,6 +2109,27 @@
     });
     $('zoomIn').addEventListener('click', function () { if (renderer && renderer.gl) renderer.zoomBy(0.85); });
     $('zoomOut').addEventListener('click', function () { if (renderer && renderer.gl) renderer.zoomBy(1.18); });
+
+    /* ---------- п.189: липкая нижняя панель (мобильный) — дубли главных кнопок ---------- */
+    (function initBottomBar() {
+      var bar = $('labBottomBar');
+      if (!bar) return;
+      function mirror(btnId, lbId) {
+        var src = $(btnId), dst = $(lbId);
+        if (!src || !dst) return;
+        dst.addEventListener('click', function () { src.click(); });
+        /* держим aria-pressed нижней панели в согласии с верхней */
+        src.addEventListener('click', function () {
+          var on = src.getAttribute('aria-pressed');
+          if (on !== null) dst.setAttribute('aria-pressed', on);
+        });
+      }
+      mirror('btnReset', 'lbReset');
+      mirror('btnSound', 'lbSound');
+      mirror('btnEcg', 'lbEcg');
+      $('lbXray').addEventListener('click', function () { toggleXray(); });
+      $('lbShot').addEventListener('click', function () { $('btnShot').click(); });
+    })();
 
     /* ---------- п.171: управление 3D с клавиатуры ----------
        Канвас — фокусируемая зона (tabindex=0, роль application): стрелки/WASD
@@ -2346,6 +2440,14 @@
     /* карточка структуры: закрыть, следующая, предыдущая */
     var sheetEl = $('partSheet');
     if (sheetEl) {
+      /* п.186: свайп вниз по ручке закрывает карточку */
+      bindSheetSwipe(sheetEl, function () {
+        var r = window.__bioRenderer;
+        state.selectedIdx = -1;
+        if (state.isolateId !== null) exitIsolation(true);
+        if (r && r.gl) r.select(-1, true);
+        else onSelect(null);
+      });
       sheetEl.addEventListener('click', function (e) {
         if (e.target.closest('[data-ps-close]')) {
           var r = window.__bioRenderer;
@@ -2405,6 +2507,11 @@
     /* ---------- волна 4: шторка «Все структуры» (п.69–71, 78/81) ---------- */
     var sdEl = $('structDrawer');
     if (sdEl) {
+      /* п.186: свайп вниз по ручке закрывает шторку */
+      bindSheetSwipe(sdEl, function () {
+        toggleDrawer(false);
+        stopQuizFind();
+      });
       $('sdClose').addEventListener('click', function () {
         toggleDrawer(false);
         stopQuizFind();
@@ -2591,6 +2698,7 @@
     renderFilterChips();
     renderInfo(null);
     updateProgressUI();
+    initTabSwipe(); /* п.185: свайп ленты вкладок + стрелки */
 
     /* онбординг 3D-лаборатории: один раз, флаг в localStorage */
     initOnboarding();
