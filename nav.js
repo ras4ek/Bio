@@ -53,16 +53,16 @@
 
     window.addEventListener('hashchange', function () {
       var h = location.hash.slice(1);
-      /* п.226: #lesson-* открывает урок — learn.js, не битый якорь */
-      if (h && h.indexOf('lesson-') !== 0 && !document.getElementById(h)) {
+      /* п.226: #lesson-* открывает урок, волна 16: #lab/... — модель и структура (app.js) */
+      if (h && h.indexOf('lesson-') !== 0 && h.indexOf('lab/') !== 0 && !document.getElementById(h)) {
         showToast('Раздел не найден', 'error');
         history.replaceState(null, '', location.pathname + location.search);
       }
     });
 
-    /* битый хэш при первом открытии ссылки (п.226: #lesson-* обслуживает learn.js) */
+    /* битый хэш при первом открытии ссылки (п.226: #lesson-* обслуживает learn.js, #lab/... — app.js) */
     var initial = location.hash.slice(1);
-    if (initial && initial.indexOf('lesson-') !== 0 && !document.getElementById(initial)) {
+    if (initial && initial.indexOf('lesson-') !== 0 && initial.indexOf('lab/') !== 0 && !document.getElementById(initial)) {
       showToast('Раздел не найден', 'error');
       history.replaceState(null, '', location.pathname + location.search);
     }
@@ -508,11 +508,6 @@
   }
 
   /* ================= п.38: шеринг ================= */
-  function copyText(text, done) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
-    } else fallbackCopy(text, done);
-  }
   function fallbackCopy(text, done) {
     var ta = document.createElement('textarea');
     ta.value = text;
@@ -526,6 +521,13 @@
     if (ok) done();
     else showToast('Не удалось скопировать ссылку', 'error');
   }
+  function copyText(text, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else fallbackCopy(text, done);
+  }
+  /* общий помощник копирования для других модулей (app.js: ссылка на структуру, п.254) */
+  window.__bioCopy = copyText;
   function shareLink(title, hash) {
     var url = location.href.split('#')[0] + '#' + hash;
     if (navigator.share) {
@@ -535,6 +537,62 @@
     copyText(url, function () { showToast('Ссылка скопирована', 'success'); });
   }
   var SHARE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.6" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.6" stroke="currentColor" stroke-width="1.8"/><path d="M8.3 10.7l7.4-4.4M8.3 13.3l7.4 4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var QR_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.8"/><path d="M14 14h3v3h-3zM19 14h2M14 19h2M19 19h2M21 21h-2" stroke="currentColor" stroke-width="1.8"/></svg>';
+  var TEACHER_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 5.5A1.5 1.5 0 014.5 4H11v15H4.5A1.5 1.5 0 013 17.5v-12zM13 4h6.5A1.5 1.5 0 0121 5.5v12a1.5 1.5 0 01-1.5 1.5H13V4z" stroke="currentColor" stroke-width="1.8"/></svg>';
+
+  /* п.259: модалка с QR-кодом текущей ссылки раздела */
+  function openQrModal(title, url) {
+    closeQrModal();
+    var wrap = document.createElement('div');
+    wrap.className = 'modal qr-modal';
+    wrap.id = 'qrModal';
+    wrap.innerHTML = '<div class="modal-backdrop" data-qr-close></div>' +
+      '<div class="modal-card qr-card" role="dialog" aria-modal="true" aria-label="QR-код ссылки">' +
+      '<button type="button" class="modal-close" data-qr-close aria-label="Закрыть">×</button>' +
+      '<h3>QR-код</h3><p class="qr-title">' + esc(title) + '</p>' +
+      '<canvas class="qr-canvas" width="240" height="240" aria-label="QR-код ссылки на раздел «' + esc(title) + '»"></canvas>' +
+      '<p class="qr-hint">Отсканируй, чтобы открыть на телефоне</p>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.body.classList.add('modal-lock');
+    wrap.__trap = window.__bioFocusTrap ? window.__bioFocusTrap(wrap) : null;
+    requestAnimationFrame(function () { wrap.classList.add('is-open'); });
+    wrap.addEventListener('click', function (e) {
+      if (e.target.closest('[data-qr-close]')) closeQrModal();
+    });
+    document.addEventListener('keydown', qrEscClose);
+    var canvas = wrap.querySelector('canvas');
+    try {
+      var qr = window.BioQR.encode(url);
+      if (qr.size > 90) throw new Error('too long');
+      var ctx = canvas.getContext('2d');
+      var quiet = 2, cell = Math.floor(240 / (qr.size + quiet * 2)), off = (240 - cell * qr.size) / 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 240, 240);
+      ctx.fillStyle = '#101418';
+      for (var r = 0; r < qr.size; r++) {
+        for (var c = 0; c < qr.size; c++) {
+          if (qr.modules[r][c]) ctx.fillRect(off + c * cell, off + r * cell, cell, cell);
+        }
+      }
+    } catch (err) {
+      var hint = wrap.querySelector('.qr-hint');
+      if (hint) hint.textContent = 'Не удалось построить QR для этой ссылки — слишком длинный адрес.';
+    }
+  }
+  function closeQrModal() {
+    var wrap = $('qrModal');
+    if (!wrap) return;
+    if (wrap.__trap) { wrap.__trap.release(); wrap.__trap = null; }
+    document.removeEventListener('keydown', qrEscClose);
+    wrap.classList.remove('is-open');
+    document.body.classList.remove('modal-lock');
+    setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 230);
+  }
+  function qrEscClose(e) {
+    if (e.key === 'Escape') closeQrModal();
+  }
+
   function initShare() {
     /* кнопка в шапке каждого раздела */
     document.querySelectorAll('.section-head').forEach(function (head) {
@@ -548,6 +606,30 @@
       btn.innerHTML = SHARE_SVG;
       btn.addEventListener('click', function () { shareLink(sectionName(section.id), section.id); });
       head.appendChild(btn);
+      /* п.259: QR-код ссылки — открыть на телефоне */
+      var qrBtn = document.createElement('button');
+      qrBtn.type = 'button';
+      qrBtn.className = 'share-btn';
+      qrBtn.setAttribute('data-tip', 'QR-код ссылки для телефона');
+      qrBtn.setAttribute('aria-label', 'Показать QR-код ссылки на раздел «' + sectionName(section.id) + '»');
+      qrBtn.innerHTML = QR_SVG;
+      qrBtn.addEventListener('click', function () {
+        openQrModal(sectionName(section.id), location.href.split('#')[0] + '#' + section.id);
+      });
+      head.appendChild(qrBtn);
+      /* п.261: ссылка для урока — тот же адрес с пометкой ?from=lesson (без трекинга) */
+      var tBtn = document.createElement('button');
+      tBtn.type = 'button';
+      tBtn.className = 'share-btn';
+      tBtn.setAttribute('data-tip', 'Скопировать ссылку для урока (с пометкой from=lesson)');
+      tBtn.setAttribute('aria-label', 'Скопировать ссылку на раздел «' + sectionName(section.id) + '» для урока');
+      tBtn.innerHTML = TEACHER_SVG;
+      tBtn.addEventListener('click', function () {
+        var base = location.href.split('#')[0].split('?')[0];
+        var url = base + '?from=lesson#' + section.id;
+        copyText(url, function () { showToast('Ссылка для урока скопирована', 'success'); });
+      });
+      head.appendChild(tBtn);
     });
     /* кнопка у активной 3D-модели */
     var modelBtn = $('btnShareModel');
@@ -574,6 +656,77 @@
         /* якорь ведёт на #course */
       }
     });
+    /* п.266: кнопка «Отзыв» — модалка без сервера: mailto или буфер обмена */
+    var fbBtn = $('feedbackBtn');
+    if (fbBtn) fbBtn.addEventListener('click', openFeedbackModal);
+  }
+
+  var FEEDBACK_EMAIL = 'rastekmadreymov@gmail.com';
+  var FEEDBACK_ISSUES = 'https://github.com/ras4ek/Bio/issues';
+  function feedbackText(kind, text) {
+    var names = { error: 'Ошибка', idea: 'Идея', other: 'Другое' };
+    return 'Отзыв — ' + (names[kind] || 'Другое') + '\n\n' + text +
+      '\n\n— БиоЛаб, ' + new Date().toLocaleDateString('ru-RU');
+  }
+  function openFeedbackModal() {
+    if ($('feedbackModal')) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'modal feedback-modal';
+    wrap.id = 'feedbackModal';
+    wrap.innerHTML = '<div class="modal-backdrop" data-fb-close></div>' +
+      '<div class="modal-card fb-card" role="dialog" aria-modal="true" aria-label="Отправить отзыв">' +
+      '<button type="button" class="modal-close" data-fb-close aria-label="Закрыть">×</button>' +
+      '<h3>Отзыв о БиоЛабе</h3>' +
+      '<label class="fb-label" for="fbKind">Что это?</label>' +
+      '<select id="fbKind" class="fb-kind">' +
+      '<option value="error">Ошибка</option><option value="idea">Идея</option><option value="other">Другое</option>' +
+      '</select>' +
+      '<label class="fb-label" for="fbText">Расскажи подробнее</label>' +
+      '<textarea id="fbText" class="fb-text" rows="5" maxlength="2000" placeholder="Например: на телефоне не открывается модель сердца…"></textarea>' +
+      '<div class="fb-actions">' +
+      '<button type="button" class="btn btn-small" id="fbMail">Через почту</button>' +
+      '<button type="button" class="btn btn-ghost btn-small" id="fbCopy">Скопировать текст</button>' +
+      '</div>' +
+      '<p class="fb-hint">Нет почты под рукой? Текст можно скопировать и прислать в <a href="' + FEEDBACK_ISSUES + '" target="_blank" rel="noopener">задачи GitHub</a>.</p>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.body.classList.add('modal-lock');
+    wrap.__trap = window.__bioFocusTrap ? window.__bioFocusTrap(wrap) : null;
+    var card = wrap.querySelector('.modal-card');
+    if (window.__bioFocusDialog && card) window.__bioFocusDialog(card);
+    requestAnimationFrame(function () { wrap.classList.add('is-open'); });
+    wrap.addEventListener('click', function (e) {
+      if (e.target.closest('[data-fb-close]')) closeFeedbackModal();
+    });
+    wrap.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeFeedbackModal();
+    });
+    wrap.querySelector('#fbMail').addEventListener('click', function () {
+      var kind = wrap.querySelector('#fbKind').value;
+      var text = wrap.querySelector('#fbText').value.trim();
+      if (!text) { showToast('Сначала напиши пару слов — что понравилось или что сломалось', 'error'); return; }
+      var subject = 'БиоЛаб: отзыв — ' + (kind === 'error' ? 'ошибка' : kind === 'idea' ? 'идея' : 'другое');
+      location.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent(subject) +
+        '&body=' + encodeURIComponent(feedbackText(kind, text));
+      closeFeedbackModal();
+    });
+    wrap.querySelector('#fbCopy').addEventListener('click', function () {
+      var kind = wrap.querySelector('#fbKind').value;
+      var text = wrap.querySelector('#fbText').value.trim();
+      if (!text) { showToast('Сначала напиши пару слов — что понравилось или что сломалось', 'error'); return; }
+      copyText(feedbackText(kind, text), function () {
+        showToast('Текст отзыва скопирован — пришли его в задачи GitHub', 'success');
+        closeFeedbackModal();
+      });
+    });
+  }
+  function closeFeedbackModal() {
+    var wrap = $('feedbackModal');
+    if (!wrap) return;
+    if (wrap.__trap) { wrap.__trap.release(); wrap.__trap = null; }
+    wrap.classList.remove('is-open');
+    document.body.classList.remove('modal-lock');
+    setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 230);
   }
 
   /* ================= п.187: свайп «назад» от левого края =================

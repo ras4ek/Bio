@@ -1,12 +1,12 @@
 /* БиоЛаб — service worker: офлайн-режим.
    Три кэша (п.169/170):
-   • biolab-v24      — оболочка сайта: precache при установке + навигация;
-   • biolab-glb-v24  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
-   • biolab-rt-v24   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
+   • biolab-v25      — оболочка сайта: precache при установке + навигация;
+   • biolab-glb-v25  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
+   • biolab-rt-v25   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
    Активация удаляет кэши прошлых версий и сообщает странице об обновлении (п.162).
    П.221: VERSION — единственная точка правды о версии; футер сайта читает её
    через fetch meta (app.js, initFooterVersion), поэтому бейдж не отстаёт от кэша. */
-var VERSION = 'v24';
+var VERSION = 'v25';
 var CACHE = 'biolab-' + VERSION;
 var GLB_CACHE = 'biolab-glb-' + VERSION;
 var RT_CACHE = 'biolab-rt-' + VERSION;
@@ -31,6 +31,8 @@ var CORE = [
   'facts13.js',
   'glossary.js',
   'quizbank.js',
+  'qrcode.js',
+  'embed.html',
   'nav.js',
   'manifest.json',
   'favicon.svg',
@@ -89,9 +91,15 @@ self.addEventListener('fetch', function (e) {
       fetch(req, { cache: 'no-cache' }).then(function (res) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put('./', copy); c.put('index.html', res.clone()); });
+        /* волна 16 (п.264): embed.html тоже кэшируем по своему адресу — офлайн-iframe */
+        if (/embed\.html($|\?)/.test(url.pathname + url.search)) {
+          caches.open(CACHE).then(function (c) { c.put(req, res.clone()); });
+        }
         return res;
       }).catch(function () {
-        return caches.match('./').then(function (r) { return r || caches.match('index.html'); });
+        return caches.match(req).then(function (own) {
+          return own || caches.match('./').then(function (r) { return r || caches.match('index.html'); });
+        });
       })
     );
     return;

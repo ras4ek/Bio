@@ -1360,9 +1360,48 @@
       '</span></div>' +
       '<span class="gcat">' + esc(g.c) + '</span>' +
       '<p>' + escDef(g.d) + '</p>' +
+      /* волна 16 (п.257): карточка термина картинкой */
+      '<button type="button" class="g-save" aria-label="Сохранить карточку термина картинкой">⬇ Сохранить карточку</button>' +
       '<div class="g-more" hidden>' + glossDetailsHtml(g) + '</div>' +
       '<button type="button" class="g-toggle">Подробнее ▾</button>' +
       '</article>';
+  }
+
+  /* волна 16 (п.257): карточка термина в PNG — через общий помощник app.js */
+  function saveTermCardPng(g) {
+    if (!window.__bioSaveCardPng) return;
+    window.__bioSaveCardPng({
+      file: 'biolab-term-' + norm(g.t).replace(/\s+/g, '-'),
+      kicker: 'Словарь · ' + (g.c || ''),
+      title: g.t,
+      accent: '#2b7a4b',
+      sections: [
+        ['Определение', stripTags(g.d)],
+        ['Например', g.ex || ''],
+        ['Связанные термины', (g.rel && g.rel.length) ? g.rel.join(', ') : '']
+      ]
+    });
+    toast('Карточка сохранена картинкой');
+  }
+  function stripTags(s) { return String(s || '').replace(/<[^>]*>/g, ''); }
+
+  /* волна 16 (п.265): весь словарь в CSV — UTF-8 с BOM, Excel открывает без танцев */
+  function csvCell(v) {
+    return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  }
+  function exportGlossaryCsv() {
+    var rows = [['Термин', 'Категория', 'Определение', 'Пример', 'Связанные']];
+    GLOSSARY.forEach(function (g) {
+      rows.push([g.t, g.c, stripTags(g.d), stripTags(g.ex || ''), (g.rel || []).join(', ')]);
+    });
+    var csv = '\uFEFF' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'biolab-glossary-' + GLOSSARY.length + '-terms.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    toast('Словарь сохранён в CSV — ' + GLOSSARY.length + ' терминов');
   }
 
   function renderGlossary() {
@@ -1733,11 +1772,19 @@
       openFlashcards(cards);
     });
 
+    /* волна 16 (п.265): экспорт словаря в CSV (UTF-8 с BOM — для Excel) */
+    var csvBtn = $('glossaryCsvBtn');
+    if (csvBtn) csvBtn.addEventListener('click', exportGlossaryCsv);
+
+    /* волна 16 (п.257): сохранение карточки термина в PNG */
     var grid = $('glossaryGrid');
     if (grid) grid.addEventListener('click', function (e) {
       var card = e.target.closest('.glossary-card');
       if (!card) return;
       var g = GLOSS_BY_KEY[card.getAttribute('data-key')];
+
+      var saveBtn = e.target.closest('.g-save');
+      if (saveBtn) { if (g) saveTermCardPng(g); return; }
 
       var speak = e.target.closest('.g-speak');
       if (speak) { if (g) speakTerm(g); return; }

@@ -585,6 +585,8 @@
       '<div class="a-facts"><b>Удивительные факты</b><ul>' + s.facts.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>' +
       /* п.143: ссылка «в лаборатории» для животных со связанной моделью */
       (s.model ? '<button type="button" class="a-btn" data-lab-model="' + esc(s.model.id) + '">' + esc(s.model.label || 'Открыть в лаборатории') + ' →</button>' : '') +
+      /* волна 16 (п.257): карточка животного в PNG */
+      '<button type="button" class="a-btn a-btn-save" data-save-card>⬇ Сохранить карточку</button>' +
       '</div></div>';
     document.body.appendChild(modal);
     document.body.classList.add('modal-lock');
@@ -598,6 +600,11 @@
       window.__bioSheetSwipe(modal.querySelector('.modal-card'), function () { closeAnimal(modal); });
     }
     modal.addEventListener('click', function (e) {
+      /* волна 16 (п.257): карточка животного в PNG */
+      if (e.target.closest('[data-save-card]')) {
+        saveAnimalCardPng(s);
+        return;
+      }
       var lab = e.target.closest('[data-lab-model]');
       if (lab) {
         closeAnimal(modal);
@@ -617,6 +624,22 @@
     modal.classList.remove('is-open');
     document.body.classList.remove('modal-lock');
     setTimeout(function () { if (modal.parentNode) modal.parentNode.removeChild(modal); }, 230);
+  }
+
+  /* волна 16 (п.257): карточка животного в PNG — через общий помощник app.js */
+  function saveAnimalCardPng(s) {
+    if (!window.__bioSaveCardPng || !s) return;
+    window.__bioSaveCardPng({
+      file: 'biolab-animal-' + String(s.name || '').toLowerCase().replace(/\s+/g, '-'),
+      kicker: 'Животные · ' + (s.group || ''),
+      title: s.name || '',
+      accent: '#2b7a4b',
+      sections: [
+        ['Описание', s.desc || ''],
+        ['Где обитает', REGIONS[s.region] || ''],
+        ['Удивительные факты', (s.facts || []).map(function (f) { return '• ' + f; }).join('\n')]
+      ]
+    });
   }
   var aModal = null;
 

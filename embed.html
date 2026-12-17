@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>БиоЛаб — модель для встраивания</title>
+  <meta name="description" content="Встраиваемая 3D-модель БиоЛаба: одна модель без шапки и футера, для iframe и уроков.">
+  <meta name="robots" content="noindex">
+  <!-- п.264, волна 16: минимальная страница с одной моделью по ?model=heart — для iframe.
+       Не полноценный embed API: только эта страница; шапки, футера и лабораторных панелей нет. -->
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; display: flex; flex-direction: column;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: #f4f7fb; color: #17303f;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #10161f; color: #e8eef5; }
+      .embed-foot { border-color: rgba(255,255,255,.14); }
+      .embed-open { background: #17303f; }
+    }
+    .embed-stage { flex: 1; min-height: 0; position: relative; }
+    .embed-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    .embed-foot {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 10px 16px; border-top: 1px solid rgba(23,48,63,.14);
+      font-size: 14px;
+    }
+    .embed-name { font-weight: 800; }
+    .embed-hint { color: #5c7286; }
+    .embed-open {
+      margin-left: auto; padding: 8px 16px; border-radius: 10px;
+      background: #2b7a4b; color: #fff; text-decoration: none; font-weight: 700; white-space: nowrap;
+    }
+    .embed-open:focus-visible { outline: 2px solid #17303f; outline-offset: 2px; }
+    .embed-error { padding: 24px; }
+  </style>
+</head>
+<body>
+  <div class="embed-stage" id="stage">
+    <canvas id="embedCanvas" aria-label="3D-модель БиоЛаба"></canvas>
+  </div>
+  <div class="embed-foot">
+    <span class="embed-name" id="embedName">Модель</span>
+    <span class="embed-hint" id="embedHint">Вращай мышью или пальцем</span>
+    <a class="embed-open" id="embedOpen" href="https://ras4ek.github.io/Bio/#lab">Открыть в БиоЛабе →</a>
+  </div>
+  <script src="engine.js"></script>
+  <script src="models.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var params = new URLSearchParams(location.search);
+      var modelId = params.get('model') || 'cell';
+      var models = window.BIO_MODELS || [];
+      var model = null;
+      for (var i = 0; i < models.length; i++) if (models[i].id === modelId) model = models[i];
+      var nameEl = document.getElementById('embedName');
+      var openEl = document.getElementById('embedOpen');
+      if (!model) {
+        /* неизвестная модель — дружелюбная заглушка вместо пустого экрана */
+        document.body.innerHTML = '<div class="embed-error"><h1>Модель не найдена</h1>' +
+          '<p>В БиоЛабе такой модели нет. <a href="https://ras4ek.github.io/Bio/#lab">Открыть лабораторию</a>.</p></div>';
+        return;
+      }
+      nameEl.textContent = model.name;
+      openEl.href = 'https://ras4ek.github.io/Bio/#lab/' + encodeURIComponent(model.id);
+      var parts = [];
+      try { parts = model.build().parts; } catch (e) { console.error('Ошибка сборки модели', e); }
+      var renderer = null;
+      try {
+        renderer = new window.BioEngine.Renderer(document.getElementById('embedCanvas'), {
+          labelsEl: null,
+          onSelect: function () {},
+          onError: function () {
+            document.getElementById('stage').innerHTML =
+              '<div class="embed-error"><p>3D недоступно на этом устройстве или в этом iframe.</p></div>';
+          }
+        });
+      } catch (e) { console.error(e); }
+      if (renderer && renderer.gl) {
+        renderer.setModel(model, parts);
+        renderer.setAutoRotate(true);
+      }
+    })();
+  </script>
+</body>
+</html>

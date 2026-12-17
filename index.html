@@ -34,6 +34,12 @@
         var a11y = localStorage.getItem('biolab.a11y.v1') || '';
         if (a11y.indexOf('font-large') >= 0) document.documentElement.classList.add('font-large');
         if (a11y.indexOf('high-contrast') >= 0) document.documentElement.classList.add('high-contrast');
+        /* волна 16 (п.262): режим «проектор» — ?projector=1 или тумблер в профиле; до первой отрисовки */
+        try {
+          var proj = new URLSearchParams(location.search).get('projector');
+          var projSaved = localStorage.getItem('biolab.projector.v1') === '1';
+          if (proj === '1' || (!proj && projSaved)) document.documentElement.classList.add('projector');
+        } catch (e) {}
       } catch (e) {}
     })();
   </script>
@@ -681,6 +687,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <div class="glossary-meta">
         <div class="g-progress" id="glossaryProgress"></div>
         <button type="button" class="btn btn-ghost btn-small" id="glossaryFlashBtn" aria-label="Открыть карточки словаря">Карточки 🎴</button>
+        <button type="button" class="btn btn-ghost btn-small" id="glossaryCsvBtn" aria-label="Скачать весь словарь в CSV">Скачать CSV</button>
       </div>
       <div id="glossaryTermDay"></div>
       <div class="glossary-fav" id="glossaryFav" hidden></div>
@@ -793,6 +800,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
     <section class="footer-whats-new" id="whats-new" aria-labelledby="whatsNewTitle">
       <h3 id="whatsNewTitle">Что нового</h3>
       <ul class="whats-new-list">
+        <li><b>Волна 16 · декабрь 2026</b> — шаринг и режимы: ссылки на конкретную структуру (#lab/сердце/аорта), экспорт и импорт прогресса файлом, карточки структур и терминов в PNG, QR-код для телефона, график прогресса, режимы «проектор» и «демо», страница для встраивания моделей, словарь в CSV и кнопка «Отзыв».</li>
         <li><b>Волна 15 · декабрь 2026</b> — геймификация: профиль с уровнем, XP и аватаром, задания дня, стрик дней, 12 значков-достижений, альбом структур, «Большая проверка», загадки, квест кровообращения, грамота «Юный анатом» и сезонные сюрпризы.</li>
         <li><b>Волна 14 · декабрь 2026</b> — полировка: редактура текстов, версия в футере, «Что нового», OG-превью ссылок, дружелюбные ошибки загрузки, README и чек-лист проверок.</li>
         <li><b>Волна 13 · декабрь 2026</b> — контент: новые уроки, разделы «Генетика», «Экология» и «Эволюция», модели лёгких и почки, цикл вируса, словарь до 155 терминов, календарь научных дат.</li>
@@ -816,6 +824,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             Установить БиоЛаб
           </button>
+          <button type="button" class="btn btn-small btn-ghost" id="feedbackBtn">💬 Отзыв</button>
           <span class="install-ios-hint" id="installIosHint" hidden>На iPhone: «Поделиться» → «На экран «Домой»» — и БиоЛаб открывается как приложение.</span>
         </p>
       </div>
@@ -985,6 +994,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
   <script src="glossary.js"></script>
   <script src="quizbank.js"></script>
   <script src="facts13.js"></script>
+  <script src="qrcode.js"></script>
   <script src="app.js"></script>
   <script src="gamify.js"></script>
   <script src="learn.js"></script>

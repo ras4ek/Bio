@@ -3483,3 +3483,76 @@ a, button, input, select, textarea, [role='button'] {
   .levelup-fx, .levelup-card, .levelup-ring, .quest-chip.is-wrong { animation: none; }
   .ga-xpbar i, .gc-timer i::after { transition: none; }
 }
+
+/* ================= волна 16: шаринг и режимы (пп.253–266) ================= */
+
+/* пп.259/261: кнопки QR и «ссылка для урока» рядом с шарингом раздела
+   (.share-btn абсолютный в правом верхнем углу шапки раздела — сдвигаем влево) */
+.section-head .share-btn:nth-of-type(2) { right: 44px; }
+.section-head .share-btn:nth-of-type(3) { right: 88px; }
+
+/* п.259: модалка QR-кода */
+.qr-card { max-width: 340px; padding: 24px; align-items: center; text-align: center; gap: 6px; }
+.qr-card h3 { margin: 0; font-size: var(--fs-22); }
+.qr-title { margin: 0; color: var(--muted); font-size: var(--fs-14); }
+.qr-canvas { width: 240px; height: 240px; border-radius: var(--r-md); background: #fff; }
+.qr-hint { margin: 6px 0 0; color: var(--text-2); font-size: var(--fs-14); }
+
+/* п.266: модалка отзыва */
+.fb-card { max-width: 480px; padding: 24px; gap: 8px; }
+.fb-card h3 { margin: 0 0 4px; font-size: var(--fs-22); }
+.fb-label { display: block; margin-top: 8px; font-size: var(--fs-14); font-weight: 600; color: var(--text-2); }
+.fb-kind, .fb-text {
+  width: 100%; margin-top: 4px; padding: 10px 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface-solid); color: var(--text);
+  font: inherit; font-size: var(--fs-16);
+}
+.fb-text { resize: vertical; min-height: 96px; }
+.fb-kind:focus-visible, .fb-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fb-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.fb-hint { margin: 12px 0 0; color: var(--muted); font-size: var(--fs-14); line-height: var(--lh-base); }
+.fb-hint a { color: var(--accent-deep); }
+
+/* п.260: график активности за 14 дней */
+.ga-graph-card .ga-graph { width: 100%; height: auto; margin-top: 8px; }
+.ga-bar { fill: var(--accent); opacity: .85; transition: opacity var(--t-fast) var(--ease); }
+.ga-bar:hover { opacity: 1; }
+.ga-graph-axis { stroke: var(--line); stroke-width: 1; }
+.ga-graph-today { margin-left: auto; font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+.ga-graph-empty { margin: 10px 0 2px; color: var(--muted); font-size: var(--fs-14); line-height: var(--lh-base); }
+
+/* п.257: кнопка «Сохранить карточку» у термина и животного */
+.g-save {
+  margin-top: 8px; padding: 6px 12px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: rgba(var(--ink-rgb), .03);
+  color: var(--text-2); font-size: var(--fs-14); cursor: pointer;
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.g-save:hover { color: var(--accent-deep); border-color: rgba(122, 165, 248, .4); }
+.a-btn-save { margin-top: 8px; }
+
+/* п.263: плавающая кнопка «Стоп» демо-режима */
+.demo-stop {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+  z-index: 140; padding: 12px 26px; border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-solid); color: var(--ink);
+  font: inherit; font-weight: 700; font-size: var(--fs-16);
+  box-shadow: var(--shadow-lg); cursor: pointer;
+}
+.demo-stop:hover { color: var(--accent-deep); }
+
+/* п.262: режим «проектор» — для доски: +20% шрифт, усиленный контраст,
+   без мелочей (тултипы, кольцо прогресса), компактная шапка.
+   Единицы px у --fs-* пересчитываются через масштабный коэффициент. */
+html.projector { font-size: 120%; }
+html.projector { --fs-12: 14px; --fs-14: 17px; --fs-16: 19px; --fs-18: 22px; --fs-22: 26px; --fs-28: 34px; --fs-36: 43px; --fs-48: 58px; }
+html.projector .section-head .share-btn:nth-of-type(2) { right: 52px; }
+html.projector .section-head .share-btn:nth-of-type(3) { right: 104px; }
+html.projector [data-tip]::after { display: none; }
+html.projector .progress-ring { display: none; }
+html.projector .site-header { padding-block: 6px; }
+html.projector .site-header .main-nav a { color: var(--ink); }
+html.projector .section-head p,
+html.projector .lead { color: var(--text); }

@@ -981,6 +981,10 @@
         '<button type="button" class="ps-nav ps-isolate" data-ps-isolate>Показать отдельно</button>' +
         '<button type="button" class="ps-nav ps-showall" data-ps-showall hidden>Показать всё</button>' +
         '<button type="button" class="ps-nav ps-target" data-ps-target title="Центрировать камеру на структуре">' + shotIco + ' Центр</button>' +
+        /* волна 16 (п.254): hash-ссылка на модель и структуру */
+        '<button type="button" class="ps-nav ps-link" data-ps-copylink title="Скопировать ссылку — откроет эту модель и структуру">🔗 Ссылка на структуру</button>' +
+        /* волна 16 (п.257): карточка структуры в PNG */
+        '<button type="button" class="ps-nav ps-save" data-ps-savecard title="Сохранить карточку структуры картинкой">⬇ Сохранить карточку</button>' +
       '</div>' +
       (courseId ? '<button type="button" class="ps-course" data-ps-course="' + courseId + '" title="' + esc(COURSE_TITLES[courseId] || '') + '">Учить в курсе →</button>' : '') +
       '<div class="ps-foot">' +
@@ -1020,6 +1024,188 @@
     if (idx < 0) idx = 0;
     else idx = (idx + dir + parts.length) % parts.length;
     selectPartById(parts[idx].id);
+  }
+
+  /* ================= волна 16: шаринг и режимы ================= */
+
+  /* ---------- п.254: hash-ссылки на модель и структуру (#lab/heart/aorta) ---------- */
+  var labHashApplying = false; /* применение ссылки не должно само создавать записи истории */
+  var demoActive = false;      /* демо-режим переключает модели без засорения истории */
+
+  function parseLabHash(hash) {
+    if (!hash || hash.indexOf('lab/') !== 0) return null;
+    var seg = hash.slice(4).split('/');
+    return { model: seg[0] || null, part: seg[1] || null };
+  }
+  function labHashSync() {
+    if (labHashApplying || demoActive || !state.modelId) return;
+    var h = 'lab/' + state.modelId + (state.selectedId ? '/' + state.selectedId : '');
+    if (location.hash.slice(1) === h) return;
+    history.pushState(null, '', '#' + h);
+  }
+  function findModelById(id) {
+    for (var i = 0; i < MODELS.length; i++) if (MODELS[i].id === id) return MODELS[i];
+    return null;
+  }
+  function findPartDef(modelId, partId) {
+    var m = findModelById(modelId);
+    if (!m || !partId) return null;
+    var parts = learnableParts(m);
+    for (var i = 0; i < parts.length; i++) if (parts[i].id === partId) return parts[i];
+    return null;
+  }
+  function applyLabHash() {
+    var link = parseLabHash(location.hash.slice(1));
+    if (!link || !findModelById(link.model)) return false;
+    if (link.part && !findPartDef(link.model, link.part)) {
+      showToast('Структура «' + link.part + '» не найдена — открываю модель', 'error');
+      link.part = null;
+    }
+    labHashApplying = true;
+    try { if (state.modelId !== link.model) setModel(link.model); }
+    finally { labHashApplying = false; }
+    /* камера должна успеть: движок стартует лениво, при появлении #lab на экране */
+    if (link.part) {
+      var tries = 0;
+      (function trySelect() {
+        tries++;
+        var r = window.__bioRenderer;
+        if (r && r.gl) {
+          labHashApplying = true;
+          try { selectPartById(link.part, true); } finally { labHashApplying = false; }
+        } else if (tries < 40) {
+          setTimeout(trySelect, 150);
+        }
+      })();
+    } else if (state.selectedId) {
+      labHashApplying = true;
+      try { onSelect(null); } finally { labHashApplying = false; }
+    }
+    var lab = document.getElementById('lab');
+    if (lab) {
+      var rect = lab.getBoundingClientRect();
+      if (rect.top < -40 || rect.top > window.innerHeight * 0.5) {
+        lab.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+    return true;
+  }
+  function copyStructureLink(modelId, partId) {
+    if (!partId) return;
+    var url = location.href.split('#')[0].split('?')[0] + '#lab/' + modelId + '/' + partId;
+    if (window.__bioCopy) window.__bioCopy(url, function () { showToast('Ссылка на структуру скопирована', 'success'); });
+  }
+
+  /* ---------- п.257: карточки в PNG — общий помощник для структур, животных и терминов ---------- */
+  function wrapCardText(x, text, left, top, maxW, lineH, font) {
+    x.font = font;
+    var y = top;
+    /* абзацы: строки, разделённые \n, каждая переносится по словам */
+    String(text || '').split(/\n/).forEach(function (para) {
+      var words = para.split(/\s+/).filter(Boolean);
+      var line = '';
+      for (var i = 0; i < words.length; i++) {
+        var probe = line ? line + ' ' + words[i] : words[i];
+        if (x.measureText(probe).width > maxW && line) {
+          x.fillText(line, left, y); y += lineH; line = words[i];
+        } else line = probe;
+      }
+      if (line) { x.fillText(line, left, y); y += lineH; }
+      y += 6; /* небольшой отступ между абзацами */
+    });
+    return y;
+  }
+  window.__bioSaveCardPng = function (opts) {
+    if (!opts || !opts.title) return;
+    var W = 900, H = 1240, pad = 64;
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var x = canvas.getContext('2d');
+    /* стиль сайта: светлый фон, акцентная полоса, логотип в шапке */
+    x.fillStyle = '#f4f7fb'; x.fillRect(0, 0, W, H);
+    x.fillStyle = opts.accent || '#2f9e63';
+    x.fillRect(0, 0, W, 10);
+    x.fillRect(pad, 210, 56, 6);
+    x.fillStyle = '#2b7a4b';
+    x.font = '800 34px system-ui, sans-serif';
+    x.fillText('Био', pad, 76);
+    x.fillStyle = '#17303f';
+    x.font = '800 34px system-ui, sans-serif';
+    x.fillText('Лаб', pad + 78, 76);
+    x.fillStyle = '#5c7286';
+    x.font = '600 20px system-ui, sans-serif';
+    x.fillText(opts.kicker || '', pad, 120);
+    x.fillStyle = '#17303f';
+    x.font = '800 52px system-ui, sans-serif';
+    var y = wrapCardText(x, opts.title, pad, 182, W - pad * 2, 58, x.font);
+    y = Math.max(y, 236);
+    y += 8;
+    (opts.sections || []).forEach(function (s) {
+      if (!s[1]) return;
+      x.fillStyle = '#2b7a4b';
+      x.font = '700 19px system-ui, sans-serif';
+      x.fillText(s[0].toUpperCase(), pad, y + 24);
+      y += 42;
+      x.fillStyle = '#25404f';
+      x.font = '400 23px system-ui, sans-serif';
+      y = wrapCardText(x, s[1], pad, y + 24, W - pad * 2, 32, x.font) + 18;
+    });
+    x.fillStyle = '#5c7286';
+    x.font = '500 19px system-ui, sans-serif';
+    x.fillText(new Date().toLocaleDateString('ru-RU'), pad, H - 46);
+    x.fillText('biolab — интерактивная биология', W - pad - 350, H - 46);
+    canvas.toBlob(function (blob) {
+      if (!blob) { showToast('Не удалось сохранить карточку', 'error'); return; }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (opts.file || 'biolab-card') + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    });
+  };
+  function saveStructureCardPng() {
+    var part = findPartDef(state.modelId, state.selectedId);
+    if (!part) return;
+    var m = findModelById(state.modelId) || {};
+    window.__bioSaveCardPng({
+      file: 'biolab-card-' + m.id + '-' + part.id,
+      kicker: (m.name || '') + ' · ' + (part.tag || 'Структура'),
+      title: part.name,
+      accent: part.color || '#2f9e63',
+      sections: [
+        ['Описание', part.desc],
+        ['Какую работу выполняет', part.func],
+        ['Это интересно', part.fact]
+      ]
+    });
+    showToast('Карточка сохранена картинкой', 'success');
+  }
+
+  /* ---------- п.263: демо-режим ?demo=1 — автопоказ моделей для доски ---------- */
+  var demoTimer = null;
+  function startDemoMode() {
+    if (demoTimer) return;
+    demoActive = true;
+    var stop = document.createElement('button');
+    stop.type = 'button';
+    stop.className = 'demo-stop';
+    stop.id = 'demoStop';
+    stop.textContent = '⏹ Стоп';
+    stop.setAttribute('aria-label', 'Остановить демо-режим');
+    stop.addEventListener('click', stopDemoMode);
+    document.body.appendChild(stop);
+    demoTimer = setInterval(function () { tabStep(1); }, 12000);
+    showToast('Демо-режим: модели меняются каждые 12 секунд', 'success');
+  }
+  function stopDemoMode() {
+    demoActive = false;
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    var stop = document.getElementById('demoStop');
+    if (stop) stop.remove();
+    if (location.search.indexOf('demo=1') >= 0) {
+      history.replaceState(null, '', location.pathname + location.search.replace(/([?&])demo=1(&|$)/, '$1').replace(/[?&]$/, ''));
+    }
+    showToast('Демо-режим остановлен');
   }
 
   /* ---------- изоляция части: «показать отдельно» ---------- */
@@ -1283,6 +1469,7 @@
           /* п.68/84: плавный подлёт камеры к структуре */
           if (fly) renderer.fitToPart(i);
           ensureStageInView();
+          labHashSync(); /* п.254: hash следует за выбором структуры */
           return;
         }
       }
@@ -1290,7 +1477,7 @@
     }
     var parts = learnableParts(currentModel());
     for (var j = 0; j < parts.length; j++) {
-      if (parts[j].id === id) { onSelect(parts[j]); ensureStageInView(); return; }
+      if (parts[j].id === id) { onSelect(parts[j]); labHashSync(); ensureStageInView(); return; }
     }
   }
 
@@ -1351,6 +1538,7 @@
     renderChips();
     renderInfo(null);
     updateProgressUI();
+    labHashSync(); /* п.254: hash следует за сменой модели */
   }
 
   /* ---------- факты ---------- */
@@ -2210,6 +2398,24 @@
     loadStructData();
     renderTabs();
     renderFactDay();
+    /* волна 16 (п.254): hash-ссылки на модель и структуру + назад/вперёд */
+    window.addEventListener('hashchange', function () {
+      if (parseLabHash(location.hash.slice(1))) applyLabHash();
+    });
+    if (location.hash) applyLabHash(); /* ссылка с моделью/структурой при первом открытии */
+    /* волна 16 (п.263): демо-режим ?demo=1 — автопоказ моделей для доски */
+    if (new URLSearchParams(location.search).get('demo') === '1') {
+      startDemoMode();
+      var demoLab = document.getElementById('lab');
+      if (demoLab) demoLab.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+    /* QA: форсировать переход и остановить демо без ожидания 12с */
+    window.__bioDemo = {
+      next: function () { tabStep(1); },
+      stop: stopDemoMode,
+      start: startDemoMode,
+      isActive: function () { return !!demoTimer; }
+    };
     /* пп.148/157: сетка фактов — при приближении раздела «Факты» к вьюпорту, в idle */
     var buildFacts = window.__bioNearView('facts', 'раздел «Факты»', function () {
       renderFactFilters();
@@ -2743,6 +2949,16 @@
         /* п.84: центрировать камеру на структуре из карточки */
         if (e.target.closest('[data-ps-target]')) {
           if (state.selectedId) selectPartById(state.selectedId, true);
+          return;
+        }
+        /* волна 16 (п.254): скопировать hash-ссылку на модель и структуру */
+        if (e.target.closest('[data-ps-copylink]')) {
+          if (state.selectedId) copyStructureLink(state.modelId, state.selectedId);
+          return;
+        }
+        /* волна 16 (п.257): сохранить карточку структуры в PNG */
+        if (e.target.closest('[data-ps-savecard]')) {
+          saveStructureCardPng();
           return;
         }
         /* п.77: переход к связанному уроку курса */

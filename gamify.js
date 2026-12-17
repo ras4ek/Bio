@@ -11,6 +11,8 @@
   'use strict';
 
   var KEY = 'biolab.gamify.v1';
+  /* волна 16 (п.260): локальный журнал активности по дням — для графика в профиле */
+  var ACTIVITY_KEY = 'biolab.activity.v1';
   var $ = function (id) { return document.getElementById(id); };
 
   function esc(s) {
@@ -183,6 +185,7 @@
     var before = levelOf(state.xp);
     state.xp += n;
     var after = levelOf(state.xp);
+    logActivity('xp', n); /* волна 16 (п.260): XP в дневной журнал для графика */
     save();
     if (after > before) levelUpFx(after);
     if (!silent) refreshAll();
@@ -298,8 +301,95 @@
     ensureDay();
     var c = state.daily.counters;
     c[name] = (c[name] || 0) + (n || 1);
+    logActivity('a', n || 1); /* волна 16 (п.260): действие в дневной журнал */
     save();
     checkDailyBonus();
+  }
+
+  /* волна 16 (пп.255/256/260): журнал активности, экспорт и импорт прогресса */
+  function logActivity(field, n) {
+    var d = readJSON(ACTIVITY_KEY) || {};
+    var today = todayISO();
+    if (!d[today] || typeof d[today] !== 'object') d[today] = { a: 0, xp: 0 };
+    d[today][field] = (d[today][field] || 0) + (n || 1);
+    var keys = Object.keys(d).sort();
+    while (keys.length > 60) delete d[keys.shift()]; /* журнал не растёт бесконечно */
+    try { localStorage.setItem(ACTIVITY_KEY, JSON.stringify(d)); } catch (e) {}
+  }
+  function collectProgress() {
+    var data = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('biolab.') === 0) data[k] = localStorage.getItem(k);
+    }
+    return data;
+  }
+  function exportProgress() {
+    var payload = { app: 'biolab', v: 1, exported: new Date().toISOString(), data: collectProgress() };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'biolab-progress-' + todayISO() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    showToast('Прогресс сохранён в файл', 'success');
+  }
+  /* валидация: только настоящий файл БиоЛаба и только biolab.* ключи внутри */
+  function validateProgressPayload(raw) {
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { return { ok: false, reason: 'parse' }; }
+    if (!parsed || typeof parsed !== 'object' || parsed.app !== 'biolab' || !parsed.data || typeof parsed.data !== 'object') {
+      return { ok: false, reason: 'shape' };
+    }
+    var keys = Object.keys(parsed.data);
+    if (!keys.length) return { ok: false, reason: 'empty' };
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf('biolab.') !== 0) return { ok: false, reason: 'keys' };
+    }
+    return { ok: true, data: parsed.data };
+  }
+  function importProgress(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var res = validateProgressPayload(String(reader.result));
+      if (!res.ok) {
+        showToast('Это не файл прогресса БиоЛаба — выбери файл, сохранённый кнопкой «Экспорт прогресса»', 'error');
+        return;
+      }
+      try {
+        for (var k in res.data) {
+          if (k.indexOf('biolab.') === 0) localStorage.setItem(k, String(res.data[k]));
+        }
+        /* тост показываем уже после перезагрузки */
+        try { sessionStorage.setItem('biolab.imported.v1', '1'); } catch (e2) {}
+        location.reload();
+      } catch (e) {
+        showToast('Не удалось записать прогресс — попробуй ещё раз', 'error');
+      }
+    };
+    reader.onerror = function () { showToast('Файл не читается — попробуй ещё раз', 'error'); };
+    reader.readAsText(file);
+  }
+  function showImportedToastIfAny() {
+    var flag = null;
+    try { flag = sessionStorage.getItem('biolab.imported.v1'); } catch (e) {}
+    if (!flag) return;
+    try { sessionStorage.removeItem('biolab.imported.v1'); } catch (e2) {}
+    showToast('Прогресс восстановлен', 'success');
+  }
+  /* волна 16 (п.262): режим «проектор» — тумблер в профиле (применение класса — в head-скрипте и CSS) */
+  var PROJECTOR_KEY = 'biolab.projector.v1';
+  function projectorOn() {
+    return document.documentElement.classList.contains('projector');
+  }
+  function setProjector(on) {
+    try { storageSetRaw(PROJECTOR_KEY, on ? '1' : ''); } catch (e) {}
+    document.documentElement.classList.toggle('projector', !!on);
+  }
+  function storageSetRaw(key, val) {
+    if (window.__bioStoreSet) { window.__bioStoreSet(key, val); return; }
+    localStorage.setItem(key, val);
   }
   function checkDailyBonus() {
     if (state.daily.bonus) return;
@@ -501,6 +591,36 @@
     return '<div class="ga-card"><div class="ga-card-head">' + I.star + '<b>Рекорды против себя</b></div>' + body + '</div>';
   }
 
+  /* волна 16 (п.260): SVG-график активности за 14 дней */
+  function graphHtml() {
+    var act = readJSON(ACTIVITY_KEY) || {};
+    var days = [];
+    for (var i = 13; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      var iso = todayISO(d);
+      var e = act[iso] || {};
+      days.push({ iso: iso, a: e.a || 0, xp: e.xp || 0 });
+    }
+    var any = days.some(function (d) { return d.a > 0 || d.xp > 0; });
+    if (!any) {
+      return '<div class="ga-card ga-graph-card"><div class="ga-card-head">' + I.bolt + '<b>Прогресс за 14 дней</b></div>' +
+        '<p class="ga-graph-empty">Статистика появится по мере занятий — каждый день с делами добавит свой столбик.</p></div>';
+    }
+    var max = 1;
+    days.forEach(function (d) { if (d.a > max) max = d.a; });
+    var W = 280, H = 90, bw = W / 14;
+    var bars = days.map(function (d, i) {
+      var h = Math.round((d.a / max) * (H - 24));
+      return '<rect x="' + (i * bw + 3).toFixed(1) + '" y="' + (H - 14 - h) + '" width="' + (bw - 6).toFixed(1) +
+        '" height="' + h + '" rx="3" class="ga-bar"><title>' + d.iso + ': ' + d.a + ' действ.' + (d.xp ? ', ' + d.xp + ' XP' : '') + '</title></rect>';
+    }).join('');
+    var today = days[days.length - 1];
+    return '<div class="ga-card ga-graph-card"><div class="ga-card-head">' + I.bolt + '<b>Прогресс за 14 дней</b>' +
+      '<span class="ga-graph-today">сегодня: ' + today.a + ' действ. · ' + today.xp + ' XP</span></div>' +
+      '<svg class="ga-graph" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="График активности за 14 дней">' +
+      '<line x1="0" y1="' + (H - 14) + '" x2="' + W + '" y2="' + (H - 14) + '" class="ga-graph-axis"/>' + bars + '</svg></div>';
+  }
+
   function profileHtml() {
     var structs = learnedStructs();
     var total = totalStructs();
@@ -530,6 +650,7 @@
         '<div class="ga-stat"><b>' + gotAch + '</b><span>достижений</span></div>' +
         '</div></div>' +
       dailyHtml() +
+      graphHtml() +
       achievementsHtml() +
       recordsHtml() +
       /* настройки и входы */
@@ -539,6 +660,10 @@
         '<button type="button" class="btn btn-ghost btn-small" data-ga="quest">' + I.quest + 'Квест: круги кровообращения</button>' +
         '<button type="button" class="btn btn-ghost btn-small" data-ga="reward"' + (canReward ? '' : ' disabled') + '>' + I.scroll + 'Грамота «Юный анатом»</button>' +
         '<label class="ga-toggle"><input type="checkbox" id="gaEffects"' + (state.effects ? ' checked' : '') + '> Сезонные эффекты (снежинки)</label>' +
+        '<label class="ga-toggle"><input type="checkbox" id="gaProjector"' + (projectorOn() ? ' checked' : '') + '> Режим «проектор»: крупнее шрифт для доски</label>' +
+        /* волна 16 (пп.255/256): резервная копия прогресса */
+        '<button type="button" class="btn btn-ghost btn-small" data-ga="exportProgress">' + I.flag + 'Экспорт прогресса (файл .json)</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" data-ga="importProgress">' + I.book + 'Импорт прогресса из файла</button>' +
         '</div></div>' +
       '</div>';
   }
@@ -572,6 +697,15 @@
       if (kind === 'album') openAlbum();
       if (kind === 'quest') openQuest();
       if (kind === 'reward' && !act.disabled) showReward();
+      /* волна 16 (пп.255/256): экспорт и импорт прогресса */
+      if (kind === 'exportProgress') exportProgress();
+      if (kind === 'importProgress') {
+        var inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'application/json,.json';
+        inp.addEventListener('change', function () { importProgress(inp.files && inp.files[0]); });
+        inp.click();
+      }
     });
     host.addEventListener('input', function (e) {
       if (e.target.id === 'gaName') {
@@ -584,6 +718,11 @@
         state.effects = e.target.checked;
         save();
         applySeason();
+      }
+      /* волна 16 (п.262): тумблер режима «проектор» */
+      if (e.target.id === 'gaProjector') {
+        setProjector(e.target.checked);
+        showToast(e.target.checked ? 'Режим «проектор» включён: шрифт крупнее, лишние мелочи скрыты' : 'Режим «проектор» выключен');
       }
     });
   }
@@ -1319,6 +1458,7 @@
     load();
     ensureDay();
     initProfileEvents();
+    showImportedToastIfAny(); /* волна 16 (п.256): тост «Прогресс восстановлен» после перезагрузки */
     initBigCheck();
     initRiddles();
     initGuessButton();
@@ -1396,6 +1536,7 @@
         applySeason();
         return !!seasonOf();
       },
+      importFromFile: function (file) { importProgress(file); }, /* QA: проверка импорта без файлового диалога */
       state: function () { return state; },
       save: save
     }
