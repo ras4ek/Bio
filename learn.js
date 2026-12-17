@@ -1156,6 +1156,87 @@
   }
 
   /* ================= СЛОВАРЬ ================= */
+
+  /* ---------- волна 7: хранилище словаря (избранное, изученные, термин дня) ---------- */
+  var GLOSS_STORE = 'biolab.glossary.v1';
+  var gloss = { fav: {}, studied: {}, day: null };
+  function loadGloss() {
+    gloss = { fav: {}, studied: {}, day: null };
+    try {
+      var raw = localStorage.getItem(GLOSS_STORE);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (d && typeof d === 'object') {
+        gloss.fav = d.fav || {};
+        gloss.studied = d.studied || {};
+        gloss.day = d.day || null;
+      }
+    } catch (err) { /* битый JSON — начинаем с чистого хранилища */ }
+  }
+  function saveGloss() {
+    try { localStorage.setItem(GLOSS_STORE, JSON.stringify(gloss)); }
+    catch (err) { /* приватный режим — работаем без сохранения */ }
+  }
+
+  function glossKey(g) { return norm(g.t) + '|' + norm(g.c); }
+  var GLOSS_BY_KEY = {};
+  GLOSSARY.forEach(function (g) { GLOSS_BY_KEY[glossKey(g)] = g; });
+
+  /* п.132: карта «термин → уроки курса» из списков терминов уроков */
+  var TERM_LESSONS = {};
+  LESSONS.forEach(function (ls) {
+    (ls.terms || []).forEach(function (t) {
+      var k = norm(t);
+      if (!TERM_LESSONS[k]) TERM_LESSONS[k] = [];
+      if (TERM_LESSONS[k].indexOf(ls) < 0) TERM_LESSONS[k].push(ls);
+    });
+  });
+  function termLessons(g) { return TERM_LESSONS[norm(g.t)] || []; }
+
+  /* п.121: расстояние Левенштейна (не больше max) — прощаем опечатки без библиотек */
+  function lev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var prev = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  /* Ранг совпадения: 0 — без запроса; 1 — подстрока термина; 2 — подстрока описания; 4 — нечёткое */
+  function glossMatchRank(g, q) {
+    if (!q) return 0;
+    var t = norm(g.t);
+    if (t.indexOf(q) >= 0) return 1;
+    if (norm(g.d).indexOf(q) >= 0) return 2;
+    if (q.length >= 4 && t.length >= 5 && lev(t, q, 2) <= 2) return 4;
+    return 99;
+  }
+
+  var SPEAK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.8 6a9 9 0 010 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var STAR_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8L12 3.6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+  function speechOk() { return typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined'; }
+
+  /* п.122: озвучка термина русским голосом */
+  function speakTerm(g) {
+    if (!speechOk()) return;
+    var u = new SpeechSynthesisUtterance(g.t);
+    u.lang = 'ru-RU';
+    u.rate = 0.95;
+    var voices = window.speechSynthesis.getVoices();
+    for (var i = 0; i < voices.length; i++) {
+      if (voices[i].lang && voices[i].lang.toLowerCase().indexOf('ru') === 0) { u.voice = voices[i]; break; }
+    }
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }
+
   function glossaryCategories() {
     var cats = ['Все'];
     GLOSSARY.forEach(function (g) {
@@ -1173,24 +1254,160 @@
     }).join('');
   }
 
+  /* п.124/131/132: пример, связанные термины и уроки в раскрытой карточке */
+  function glossDetailsHtml(g) {
+    var out = '';
+    if (g.ex) out += '<p class="g-ex"><b>Например:</b> ' + esc(g.ex) + '</p>';
+    if (g.rel && g.rel.length) {
+      out += '<div class="g-row"><span class="g-row-label">Связанные:</span><span class="g-chip-list">' +
+        g.rel.map(function (r) {
+          return '<button type="button" class="g-chip" data-goto-term="' + esc(r) + '">' + esc(r) + '</button>';
+        }).join('') + '</span></div>';
+    }
+    var ls = termLessons(g);
+    if (ls.length) {
+      out += '<div class="g-row"><span class="g-row-label">Встречается в уроках:</span><span class="g-chip-list">' +
+        ls.map(function (l) {
+          return '<button type="button" class="g-chip g-chip-ls" data-goto-lesson="' + esc(l.id) + '">' +
+            'Ступень ' + l._level.num + ' · ' + esc(l.title) + '</button>';
+        }).join('') + '</span></div>';
+    }
+    return out;
+  }
+
+  function glossCardHtml(g) {
+    var key = glossKey(g);
+    var isFav = !!gloss.fav[key];
+    var isStudied = !!gloss.studied[key];
+    return '<article class="glossary-card' + (isStudied ? ' is-studied' : '') + (isFav ? ' is-fav' : '') +
+      '" data-key="' + esc(key) + '" data-term="' + esc(norm(g.t)) + '" data-letter="' + esc((g.t[0] || '').toUpperCase()) + '">' +
+      '<div class="g-head"><b>' + esc(g.t) + '</b><span class="g-actions">' +
+      (speechOk() ? '<button type="button" class="g-btn g-speak" aria-label="Озвучить термин">' + SPEAK_SVG + '</button>' : '') +
+      '<button type="button" class="g-btn g-fav' + (isFav ? ' is-on' : '') + '" aria-pressed="' + (isFav ? 'true' : 'false') +
+      '" aria-label="В избранное">' + STAR_SVG + '</button>' +
+      '</span></div>' +
+      '<span class="gcat">' + esc(g.c) + '</span>' +
+      '<p>' + esc(g.d) + '</p>' +
+      '<div class="g-more" hidden>' + glossDetailsHtml(g) + '</div>' +
+      '<button type="button" class="g-toggle">Подробнее ▾</button>' +
+      '</article>';
+  }
+
   function renderGlossary() {
     var host = $('glossaryGrid');
     if (!host) return;
     var q = norm(ui.glossaryQ);
     var list = GLOSSARY.filter(function (g) {
       if (ui.glossaryCat !== 'Все' && g.c !== ui.glossaryCat) return false;
-      if (!q) return true;
-      return norm(g.t).indexOf(q) >= 0 || norm(g.d).indexOf(q) >= 0;
+      return q ? glossMatchRank(g, q) < 99 : true;
     });
+    if (q) list = list.slice().sort(function (a, b) { return glossMatchRank(a, q) - glossMatchRank(b, q); });
 
-    host.innerHTML = list.map(function (g) {
-      return '<article class="glossary-card" data-term="' + esc(norm(g.t)) + '">' +
-        '<div class="g-head"><b>' + esc(g.t) + '</b><span class="gcat">' + esc(g.c) + '</span></div>' +
-        '<p>' + esc(g.d) + '</p></article>';
-    }).join('');
+    host.innerHTML = list.map(glossCardHtml).join('');
 
     var empty = $('glossaryEmpty');
     if (empty) empty.hidden = list.length > 0;
+    renderAbcIndex(list);
+    renderGlossProgress();
+  }
+
+  /* п.128: алфавитный указатель — липкий сбоку, на мобильном сверху */
+  function renderAbcIndex(list) {
+    var host = $('glossaryAbc');
+    if (!host) return;
+    var seen = {}, letters = [];
+    list.forEach(function (g) {
+      var L = (g.t[0] || '').toUpperCase();
+      if (!seen[L]) { seen[L] = 1; letters.push(L); }
+    });
+    letters.sort(function (a, b) { return a.localeCompare(b, 'ru'); });
+    if (letters.length < 2) { host.hidden = true; host.innerHTML = ''; return; }
+    host.hidden = false;
+    host.innerHTML = letters.map(function (L) {
+      return '<button type="button" class="abc-btn" data-letter="' + esc(L) + '">' + esc(L) + '</button>';
+    }).join('');
+  }
+
+  /* п.127: счётчик изученных — термин изучен, если его карточку открывали */
+  function renderGlossProgress() {
+    var host = $('glossaryProgress');
+    if (!host) return;
+    var total = GLOSSARY.length;
+    var done = 0, k;
+    for (k in gloss.studied) if (gloss.studied[k] && GLOSS_BY_KEY[k]) done++;
+    host.innerHTML = '<span class="gp-bar" style="--p:' + Math.round(done / total * 100) + '%"></span>' +
+      '<span>Изучено ' + done + ' из ' + total + '</span>';
+  }
+
+  function expandCard(card, open) {
+    if (!card) return;
+    var more = card.querySelector('.g-more');
+    var btn = card.querySelector('.g-toggle');
+    if (more) more.hidden = !open;
+    if (btn) btn.textContent = open ? 'Свернуть ▴' : 'Подробнее ▾';
+    card.classList.toggle('is-open', open);
+    if (!open) return;
+    var g = GLOSS_BY_KEY[card.getAttribute('data-key')];
+    if (!g) return;
+    var key = glossKey(g);
+    if (!gloss.studied[key]) {
+      gloss.studied[key] = 1;
+      saveGloss();
+      card.classList.add('is-studied');
+      renderGlossProgress();
+    }
+  }
+
+  function findGlossCard(term) {
+    var target = norm(term);
+    var cards = document.querySelectorAll('#glossaryGrid .glossary-card');
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].getAttribute('data-term') === target) return cards[i];
+    }
+    return null;
+  }
+
+  /* п.123: строка избранного сверху словаря */
+  function renderFavRow() {
+    var host = $('glossaryFav');
+    if (!host) return;
+    var keys = Object.keys(gloss.fav).filter(function (k) { return gloss.fav[k] && GLOSS_BY_KEY[k]; });
+    if (!keys.length) { host.hidden = true; host.innerHTML = ''; return; }
+    host.hidden = false;
+    host.innerHTML = '<div class="gf-head"><b>⭐ Избранное</b><span>' + keys.length + '</span></div>' +
+      '<div class="gf-list">' + keys.map(function (k) {
+        var g = GLOSS_BY_KEY[k];
+        return '<button type="button" class="gf-chip" data-fav-key="' + esc(k) + '" data-goto-term="' + esc(g.t) + '">' + esc(g.t) + '</button>';
+      }).join('') + '</div>';
+  }
+
+  /* п.126: термин дня — seed от даты в хранилище, меняется ежедневно */
+  var RU_MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  function fmtDateRu(iso) {
+    var p = iso.split('-');
+    return (+p[2]) + ' ' + (RU_MONTHS[(+p[1]) - 1] || '');
+  }
+  function termOfDay() {
+    var day = gloss.day || todayISO();
+    var h = 0;
+    for (var i = 0; i < day.length; i++) h = (h * 31 + day.charCodeAt(i)) % 99991;
+    return GLOSSARY[h % GLOSSARY.length];
+  }
+  function renderTermDay() {
+    var host = $('glossaryTermDay');
+    if (!host || !GLOSSARY.length) return;
+    var today = todayISO();
+    /* seed читаем из хранилища и не перезаписываем: у обычных посетителей
+       поле day пустое и термин считается от сегодняшней даты */
+    var g = termOfDay();
+    host.innerHTML = '<div class="term-day-card" data-key="' + esc(glossKey(g)) + '">' +
+      '<div class="td-top"><span class="td-kicker">Термин дня · ' + esc(fmtDateRu(today)) + '</span>' +
+      (speechOk() ? '<button type="button" class="g-btn g-speak" aria-label="Озвучить термин">' + SPEAK_SVG + '</button>' : '') +
+      '</div>' +
+      '<b class="td-term">' + esc(g.t) + '</b><span class="gcat">' + esc(g.c) + '</span>' +
+      '<p>' + esc(g.d) + '</p>' +
+      '<button type="button" class="g-chip" data-goto-term="' + esc(g.t) + '">Открыть в словаре →</button>' +
+      '</div>';
   }
 
   function focusGlossary(term) {
@@ -1202,11 +1419,10 @@
     renderGlossaryCats();
     renderGlossary();
 
-    var cards = document.querySelectorAll('.glossary-card');
-    var target = norm(term);
-    for (var i = 0; i < cards.length; i++) {
-      cards[i].classList.remove('is-hit');
-      if (cards[i].getAttribute('data-term') === target) cards[i].classList.add('is-hit');
+    var card = findGlossCard(term);
+    if (card) {
+      card.classList.add('is-hit');
+      expandCard(card, true);
     }
 
     var sec = $('glossary');
@@ -1243,23 +1459,26 @@
       '<path class="pn-line" d="' + d + '"></path>' + nodes + '</svg>';
   }
 
-  /* п.97: флеш-карточки по терминам пройденных ступеней */
-  function openFlashcards() {
-    var seen = {}, cards = [];
-    LEVELS.filter(function (lv) { return levelDone(lv); }).forEach(function (lv) {
-      lv.lessons.forEach(function (ls) {
-        ls.terms.forEach(function (t) {
-          var g = GLOSS_MAP[norm(t)];
-          var key = norm(t);
-          if (!g || seen[key]) return;
-          seen[key] = 1;
-          cards.push({ term: g.t, def: g.d });
+  /* п.97/125: флеш-карточки — по терминам пройденных ступеней или по всему словарю */
+  function openFlashcards(customCards) {
+    var cards = customCards;
+    if (!cards) {
+      var seen = {}; cards = [];
+      LEVELS.filter(function (lv) { return levelDone(lv); }).forEach(function (lv) {
+        lv.lessons.forEach(function (ls) {
+          ls.terms.forEach(function (t) {
+            var g = GLOSS_MAP[norm(t)];
+            var key = norm(t);
+            if (!g || seen[key]) return;
+            seen[key] = 1;
+            cards.push({ term: g.t, def: g.d });
+          });
         });
       });
-    });
-    if (!cards.length) {
-      toast('Карточки собираются из терминов пройденных ступеней — сначала пройди уроки.');
-      return;
+      if (!cards.length) {
+        toast('Карточки собираются из терминов пройденных ступеней — сначала пройди уроки.');
+        return;
+      }
     }
     cards = shuffle(cards);
     var fc = { i: 0, known: 0, unknown: 0, flipped: false };
@@ -1399,7 +1618,7 @@
       if (node) openLevel(node.getAttribute('data-step'));
     });
     var fcBtn = $('flashcardsBtn');
-    if (fcBtn) fcBtn.addEventListener('click', openFlashcards);
+    if (fcBtn) fcBtn.addEventListener('click', function () { openFlashcards(); });
     var sf = $('savedFacts');
     if (sf) sf.addEventListener('click', function (e) {
       var del = e.target.closest('.sf-del');
@@ -1429,6 +1648,102 @@
       });
     }
 
+    /* волна 7: флеш-карточки словаря, раскрытие карточек, озвучка, избранное, алфавит */
+    var gfc = $('glossaryFlashBtn');
+    if (gfc) gfc.addEventListener('click', function () {
+      var seen = {}, cards = [];
+      GLOSSARY.forEach(function (g) {
+        var k = norm(g.t);
+        if (seen[k]) return;
+        seen[k] = 1;
+        cards.push({ term: g.t, def: g.d });
+      });
+      openFlashcards(cards);
+    });
+
+    var grid = $('glossaryGrid');
+    if (grid) grid.addEventListener('click', function (e) {
+      var card = e.target.closest('.glossary-card');
+      if (!card) return;
+      var g = GLOSS_BY_KEY[card.getAttribute('data-key')];
+
+      var speak = e.target.closest('.g-speak');
+      if (speak) { if (g) speakTerm(g); return; }
+
+      var fav = e.target.closest('.g-fav');
+      if (fav && g) {
+        var fkey = glossKey(g);
+        if (gloss.fav[fkey]) delete gloss.fav[fkey]; else gloss.fav[fkey] = 1;
+        saveGloss();
+        fav.classList.toggle('is-on', !!gloss.fav[fkey]);
+        fav.setAttribute('aria-pressed', gloss.fav[fkey] ? 'true' : 'false');
+        card.classList.toggle('is-fav', !!gloss.fav[fkey]);
+        renderFavRow();
+        return;
+      }
+
+      var relChip = e.target.closest('[data-goto-term]');
+      if (relChip) {
+        var rterm = relChip.getAttribute('data-goto-term');
+        var target = findGlossCard(rterm);
+        if (target) {
+          expandCard(target, true);
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          focusGlossary(rterm);
+        }
+        return;
+      }
+
+      var lsChip = e.target.closest('[data-goto-lesson]');
+      if (lsChip) { openLesson(lsChip.getAttribute('data-goto-lesson')); return; }
+
+      if (e.target.closest('.g-toggle') || e.target.closest('.g-head b')) {
+        expandCard(card, !card.classList.contains('is-open'));
+      }
+    });
+
+    var termDay = $('glossaryTermDay');
+    if (termDay) termDay.addEventListener('click', function (e) {
+      var card = e.target.closest('.term-day-card');
+      if (!card) return;
+      var g = GLOSS_BY_KEY[card.getAttribute('data-key')];
+      if (e.target.closest('.g-speak')) { if (g) speakTerm(g); return; }
+      var open = e.target.closest('[data-goto-term]');
+      if (open) focusGlossary(open.getAttribute('data-goto-term'));
+    });
+
+    var favRow = $('glossaryFav');
+    if (favRow) favRow.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-fav-key]');
+      if (!chip) return;
+      var g = GLOSS_BY_KEY[chip.getAttribute('data-fav-key')];
+      if (!g) return;
+      var target = findGlossCard(g.t);
+      if (target) {
+        expandCard(target, true);
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        focusGlossary(g.t);
+      }
+    });
+
+    var abc = $('glossaryAbc');
+    if (abc) abc.addEventListener('click', function (e) {
+      var btn = e.target.closest('.abc-btn');
+      if (!btn) return;
+      var L = btn.getAttribute('data-letter');
+      var cards = document.querySelectorAll('#glossaryGrid .glossary-card');
+      for (var i = 0; i < cards.length; i++) {
+        if ((cards[i].getAttribute('data-letter') || '').toUpperCase() === L) {
+          cards[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+          cards[i].classList.add('is-hit');
+          (function (c) { setTimeout(function () { c.classList.remove('is-hit'); }, 1400); })(cards[i]);
+          return;
+        }
+      }
+    });
+
     document.addEventListener('biolab:lab-progress', function () {
       renderDashboard();
       renderAchievements();
@@ -1438,7 +1753,10 @@
   function init() {
     load();
     loadLearn();
+    loadGloss();
     renderGlossaryCats();
+    renderTermDay();
+    renderFavRow();
     renderGlossary();
     renderAll();
     bind();

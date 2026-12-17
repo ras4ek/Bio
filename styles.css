@@ -967,7 +967,7 @@ body.modal-lock { overflow: hidden; }
 }
 .cat-chip:hover { color: var(--ink); background: rgba(var(--ink-rgb), .055); }
 .cat-chip.is-active { color: var(--on-accent); background: var(--accent-deep-2); border-color: var(--accent-deep-2); }
-.glossary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.glossary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .glossary-card {
   padding: 13px 14px; border-radius: var(--r-md); min-width: 0;
   background: linear-gradient(180deg, rgba(var(--surface-rgb), .9), rgba(240, 246, 242, .85));
@@ -981,6 +981,59 @@ body.modal-lock { overflow: hidden; }
 .gcat { flex: none; font-size: var(--fs-12); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .glossary-card p { margin: 0; font-size: var(--fs-12); line-height: var(--lh-base); color: var(--text-2); }
 .glossary-empty { margin: 18px 0 0; padding: 16px; border-radius: var(--r-sm); border: 1px dashed var(--line-strong); text-align: center; color: var(--muted); font-size: var(--fs-14); }
+
+/* Волна 7 — словарь: термин дня, избранное, прогресс, алфавит, детали карточки */
+.glossary-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.g-progress { display: flex; align-items: center; gap: 8px; font-size: var(--fs-12); font-weight: 700; color: var(--text-2); }
+.gp-bar { width: 84px; height: 6px; border-radius: 999px; background: rgba(var(--ink-rgb), .1); position: relative; overflow: hidden; flex: none; }
+.gp-bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: var(--p, 0%); border-radius: 999px; background: var(--accent-deep-2); }
+
+.term-day-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-bottom: 14px; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid rgba(122, 165, 248, .28); background: linear-gradient(135deg, rgba(122, 165, 248, .1), rgba(124, 242, 155, .07)); }
+.term-day-card p { margin: 0; font-size: var(--fs-14); line-height: var(--lh-base); color: var(--text-2); }
+.td-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.td-kicker { font-size: var(--fs-12); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-deep-2); }
+.td-term { font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+
+.glossary-fav { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--r-sm); border: 1px dashed rgba(122, 165, 248, .35); background: rgba(122, 165, 248, .05); }
+.gf-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; font-size: var(--fs-12); }
+.gf-head b { font-weight: 800; color: var(--text); }
+.gf-head span { color: var(--muted); }
+.gf-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.gf-chip { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(var(--ink-rgb), .12); background: var(--bg-raise); color: var(--text); font-size: var(--fs-12); font-weight: 700; cursor: pointer; }
+.gf-chip:hover { border-color: rgba(122, 165, 248, .45); }
+.gf-chip.is-studied::after { content: ' ✓'; color: var(--accent-deep-2); }
+
+.glossary-body { display: flex; align-items: flex-start; gap: 10px; }
+.glossary-body .glossary-grid { flex: 1; min-width: 0; }
+.abc-index { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 1px; padding: 4px 2px; flex: none; }
+.abc-btn { width: 26px; height: 22px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: var(--fs-12); font-weight: 700; cursor: pointer; }
+.abc-btn:hover { color: var(--accent-deep-2); background: rgba(var(--ink-rgb), .06); }
+
+.glossary-card { display: flex; flex-direction: column; align-items: flex-start; }
+.glossary-card.is-open { border-color: rgba(122, 165, 248, .35); }
+.glossary-card.is-fav { border-color: rgba(232, 185, 60, .4); }
+.glossary-card.is-studied .g-head b::after { content: ' ✓'; color: var(--accent-deep-2); }
+.glossary-card .g-actions { display: flex; gap: 2px; flex: none; }
+.g-btn { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; padding: 0; }
+.g-btn:hover { color: var(--text); background: rgba(var(--ink-rgb), .07); }
+.g-fav.is-on { color: #e8b93c; }
+.g-fav.is-on svg path { fill: currentColor; }
+.glossary-card .g-more { margin-top: 9px; padding-top: 9px; border-top: 1px dashed rgba(var(--ink-rgb), .1); display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
+.g-ex { margin: 0; font-size: var(--fs-12); line-height: var(--lh-base); color: var(--text-2); }
+.g-ex b { color: var(--text); }
+.g-row { display: flex; flex-direction: column; gap: 4px; }
+.g-row-label { font-size: var(--fs-12); font-weight: 700; color: var(--muted); }
+.g-chip-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.g-chip { padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(var(--ink-rgb), .13); background: none; color: var(--text-2); font-size: var(--fs-12); font-weight: 700; cursor: pointer; }
+.g-chip:hover { color: var(--text); border-color: rgba(122, 165, 248, .45); }
+.g-chip-ls { border-style: dashed; }
+.g-toggle { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent-deep-2); font-size: var(--fs-12); font-weight: 700; cursor: pointer; }
+
+@media (max-width: 900px) {
+  .glossary-body { flex-direction: column-reverse; }
+  .abc-index { position: sticky; top: 58px; z-index: 6; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0 2px; width: 100%; margin: 0 -4px 10px; padding: 6px 4px; border-radius: var(--r-sm); border: 1px solid rgba(var(--ink-rgb), .08); background: rgba(var(--surface-rgb), .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .abc-btn { width: auto; min-width: 30px; height: 30px; }
+}
 
 /* полноэкранный 3D */
 .stage-card:fullscreen { width: 100vw; height: 100vh; border-radius: 0; background: var(--surface-solid); }

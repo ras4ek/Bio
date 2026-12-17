@@ -467,7 +467,16 @@
         </label>
         <div class="glossary-cats" id="glossaryCats"></div>
       </div>
-      <div class="glossary-grid" id="glossaryGrid"></div>
+      <div class="glossary-meta">
+        <div class="g-progress" id="glossaryProgress"></div>
+        <button type="button" class="btn btn-ghost btn-small" id="glossaryFlashBtn">Карточки 🎴</button>
+      </div>
+      <div id="glossaryTermDay"></div>
+      <div class="glossary-fav" id="glossaryFav" hidden></div>
+      <div class="glossary-body">
+        <div class="glossary-grid" id="glossaryGrid"></div>
+        <nav class="abc-index" id="glossaryAbc" aria-label="Алфавитный указатель" hidden></nav>
+      </div>
       <div class="empty-state" id="glossaryEmpty" hidden>
         <svg viewBox="0 0 96 96" fill="none" aria-hidden="true">
           <circle cx="44" cy="44" r="24" stroke="var(--mint)" stroke-width="3" opacity=".55"/>
