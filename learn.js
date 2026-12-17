@@ -50,6 +50,61 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
 
+  /* ---------- волна 5: хранилище урока (закладки, режим чтения, «Мои факты») ---------- */
+  var LEARN_STORE = 'biolab.learn.v1';
+  var learn = { bookmarks: {}, reading: false, facts: [] };
+  function loadLearn() {
+    try {
+      var raw = localStorage.getItem(LEARN_STORE);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      if (d.bookmarks && typeof d.bookmarks === 'object') learn.bookmarks = d.bookmarks;
+      learn.reading = !!d.reading;
+      learn.facts = Array.isArray(d.facts) ? d.facts : [];
+    } catch (e) {}
+  }
+  function saveLearn() {
+    try { localStorage.setItem(LEARN_STORE, JSON.stringify(learn)); } catch (e) {}
+  }
+
+  /* ---------- волна 5: термины словаря по имени (п.91/102) ---------- */
+  var GLOSS_MAP = {};
+  GLOSSARY.forEach(function (g) { if (!GLOSS_MAP[norm(g.t)]) GLOSS_MAP[norm(g.t)] = g; });
+  var TERM_LIST = GLOSSARY.map(function (g) { return g.t; }).sort(function (a, b) { return b.length - a.length; });
+
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  /* Подчёркивает термины словаря пунктиром; плейсхолдеры \u0001 защищают
+     уже созданную разметку от повторных замен (термин внутри термина). */
+  function wrapTerms(escapedText) {
+    var stash = [];
+    TERM_LIST.forEach(function (term) {
+      var g = GLOSS_MAP[norm(term)];
+      if (!g) return;
+      var re;
+      try {
+        re = new RegExp('(?<![\\p{L}\\p{N}])' + escapeRe(term) + '(?![\\p{L}\\p{N}])', 'giu');
+      } catch (e) { return; } /* старый браузер — текст просто без подсказок */
+      escapedText = escapedText.replace(re, function (m) {
+        var idx = stash.push(null) - 1;
+        stash[idx] = '<button type="button" class="ls-term" data-term="' + esc(g.t) + '" data-tip="' + esc(g.d) + '" aria-label="Термин: ' + esc(g.t) + '">' + m + '</button>';
+        return '\u0001' + idx + '\u0001';
+      });
+    });
+    return escapedText.replace(/\u0001(\d+)\u0001/g, function (_, i) { return stash[Number(i)]; });
+  }
+
+  /* ---------- волна 5: оценка времени чтения (п.93) — слова / 150 ---------- */
+  function blockText(b) { return b.p || b.h || b.note || (b.list ? b.list.join(' ') : ''); }
+  function readingMinutes(ls) {
+    if (!ls._min) {
+      var text = (ls.lead || '') + ' ' + ls.blocks.map(blockText).join(' ');
+      ls._min = Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 150));
+    }
+    return ls._min;
+  }
+
   function findLevel(id) {
     for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].id === id) return LEVELS[i];
     return null;
@@ -218,7 +273,7 @@
     host.setAttribute('data-lesson', target.ls.id);
     host.innerHTML = '<span class="cont-ico">' + ICONS.book + '</span>' +
       '<span class="cont-copy"><b>Продолжить: ' + esc(target.ls.title) + '</b>' +
-      '<span>Ступень ' + target.lv.num + ' · урок ' + (LESSONS.indexOf(target.ls) + 1) + ' из ' + TOTAL_LESSONS + ' · ' + target.ls.minutes + ' мин</span></span>' +
+      '<span>Ступень ' + target.lv.num + ' · урок ' + (LESSONS.indexOf(target.ls) + 1) + ' из ' + TOTAL_LESSONS + ' · ~' + readingMinutes(target.ls) + ' мин</span></span>' +
       '<span class="cont-arrow" aria-hidden="true">→</span>';
   }
 
@@ -342,7 +397,7 @@
         return '<button type="button" class="lesson-row' + (done ? ' is-done' : '') + (locked ? ' is-locked' : '') + '" data-lesson="' + ls.id + '">' +
           '<span class="lesson-ico">' + (done ? '✓' : (locked ? ICONS.lock : (ls._index + 1))) + '</span>' +
           '<span class="lesson-title">' + esc(ls.title) + '</span>' +
-          '<span class="lesson-min">' + ls.minutes + ' мин</span></button>';
+          '<span class="lesson-min">~' + readingMinutes(ls) + ' мин</span></button>';
       }).join('');
       var testOpen = testUnlocked(lv);
       var testRow = '<button type="button" class="test-row' + (passed ? ' is-passed' : '') + (testOpen ? '' : ' is-locked') + '" data-test="' + lv.id + '">' +
@@ -384,11 +439,70 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 
   /* ---------- урок ---------- */
-  function blockHTML(b) {
+  function blockHTML(b, ls, bi) {
     if (b.h) return '<h4>' + esc(b.h) + '</h4>';
-    if (b.list) return '<ul>' + b.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
-    if (b.note) return '<div class="lesson-note"><span class="ln-ico">' + ICONS.bulb + '</span><span>' + esc(b.note) + '</span></div>';
-    return '<p>' + esc(b.p) + '</p>';
+    if (b.list) return '<ul>' + b.list.map(function (x) { return '<li>' + wrapTerms(esc(x)) + '</li>'; }).join('') + '</ul>';
+    if (b.note) {
+      /* п.96: факт из урока можно сохранить в «Мои факты» */
+      var fid = ls.id + ':' + bi;
+      var saved = learn.facts.some(function (f) { return f.id === fid; });
+      return '<div class="lesson-note"><span class="ln-ico">' + ICONS.bulb + '</span>' +
+        '<span class="ln-body"><span>' + wrapTerms(esc(b.note)) + '</span>' +
+        '<button type="button" class="ls-remember" data-fid="' + esc(fid) + '"' + (saved ? ' disabled' : '') + '>' +
+        (saved ? 'Сохранено ✓' : 'Запомнить') + '</button></span></div>';
+    }
+    return '<p>' + wrapTerms(esc(b.p)) + '</p>';
+  }
+
+  /* п.95: закладка — запоминает позицию скролла урока */
+  function toggleBookmark(el, ls, btn) {
+    var bodyEl = el.querySelector('.lesson-body');
+    if (!bodyEl) return;
+    if (learn.bookmarks[ls.id]) {
+      delete learn.bookmarks[ls.id];
+      btn.classList.remove('is-on');
+      btn.textContent = 'Закладка';
+      btn.setAttribute('aria-pressed', 'false');
+      toast('Закладка убрана');
+    } else {
+      var max = bodyEl.scrollHeight - bodyEl.clientHeight;
+      learn.bookmarks[ls.id] = { pos: bodyEl.scrollTop, max: max, ts: Date.now() };
+      btn.classList.add('is-on');
+      btn.textContent = 'В закладке';
+      btn.setAttribute('aria-pressed', 'true');
+      toast('Закладка поставлена');
+    }
+    saveLearn();
+  }
+  function restoreBookmark(el, ls) {
+    var bm = learn.bookmarks[ls.id];
+    var bodyEl = el.querySelector('.lesson-body');
+    if (!bm || !bodyEl) return;
+    var max = bodyEl.scrollHeight - bodyEl.clientHeight;
+    bodyEl.scrollTop = bm.max > 0 ? Math.round(bm.pos / bm.max * max) : 0;
+    toast('Вернулись к закладке');
+  }
+
+  /* п.96: «запомнить» факт из урока */
+  function toggleFact(btn, ls) {
+    var fid = btn.getAttribute('data-fid') || '';
+    var bi = Number(fid.split(':')[1]);
+    var note = ls.blocks[bi] && ls.blocks[bi].note;
+    if (!note) return;
+    var rest = learn.facts.filter(function (f) { return f.id !== fid; });
+    if (rest.length !== learn.facts.length) {
+      learn.facts = rest;
+      btn.textContent = 'Запомнить';
+      btn.disabled = false;
+      toast('Факт убран из «Моих фактов»');
+    } else {
+      learn.facts.push({ id: fid, title: ls.title, text: note });
+      btn.textContent = 'Сохранено ✓';
+      btn.disabled = true;
+      toast('Факт сохранён в разделе «Факты»');
+    }
+    saveLearn();
+    renderSavedFacts();
   }
 
   function openLesson(id) {
@@ -398,27 +512,66 @@
     var lv = ls._level;
     var done = !!state.lessons[ls.id];
     var next = nextLessonOf(ls);
+    var prev = LESSONS[LESSONS.indexOf(ls) - 1] || null;
     var idxGlobal = LESSONS.indexOf(ls) + 1;
-    var body = '<p class="lead-p">' + esc(ls.lead) + '</p>' +
-      ls.blocks.map(blockHTML).join('') +
+
+    /* п.88: кнопка 3D-модели прямо в тексте урока */
+    var blocks = ls.blocks.map(function (b, bi) { return blockHTML(b, ls, bi); });
+    var modelBtn = '';
+    var modelInline = false;
+    if (ls.model) {
+      modelBtn = '<button type="button" class="lesson-model-btn" data-model="' + ls.model.id + '" data-part="' + (ls.model.part || '') + '">' +
+        '<span class="lmb-ico">' + ICONS.cube + '</span><span>' + esc(ls.model.label) + '</span><span class="lmb-arrow">→</span></button>';
+      if (typeof ls.modelAfter === 'number' && ls.modelAfter >= 0 && ls.modelAfter < blocks.length) {
+        blocks.splice(ls.modelAfter + 1, 0, modelBtn);
+        modelInline = true;
+      }
+    }
+
+    /* п.89: главные выводы; п.90: практическое задание */
+    var takeaways = ls.takeaways && ls.takeaways.length
+      ? '<div class="lesson-takeaways"><span class="lt-title">Главные выводы</span><ul>' +
+        ls.takeaways.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>'
+      : '';
+    var task = ls.task
+      ? '<div class="lesson-task"><span class="lt-title">Практическое задание</span><p>' + esc(ls.task.text) + '</p>' +
+        '<button type="button" class="btn btn-ghost btn-small lesson-task-btn" data-task-model="' + ls.task.model + '" data-task-part="' + (ls.task.part || '') + '">' +
+        esc(ls.task.label || 'Открыть в лаборатории') + ' →</button></div>'
+      : '';
+
+    /* п.95: чип закладки */
+    var bm = learn.bookmarks[ls.id];
+    var bmChip = bm && bm.max > 0
+      ? '<button type="button" class="lesson-bm-chip" id="ltBmGo">Закладка: ' + Math.round(bm.pos / bm.max * 100) + '% — продолжить</button>'
+      : '';
+
+    var body = '<p class="lead-p">' + wrapTerms(esc(ls.lead)) + '</p>' + blocks.join('') + takeaways + task +
       '<div class="lesson-terms"><span class="lesson-terms-label">Термины урока</span>' +
       ls.terms.map(function (t) { return '<button type="button" class="term-chip" data-term="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') +
       '</div>' +
-      (ls.model ? '<button type="button" class="lesson-model-btn" data-model="' + ls.model.id + '" data-part="' + (ls.model.part || '') + '">' +
-        '<span class="lmb-ico">' + ICONS.cube + '</span><span>' + esc(ls.model.label) + '</span><span class="lmb-arrow">→</span></button>' : '');
+      (modelBtn && !modelInline ? modelBtn : '');
 
-    var prev = LESSONS[LESSONS.indexOf(ls) - 1] || null;
     var nextLabel = !done ? 'Изучено — дальше' : (next ? 'Следующий урок' : (state.tests[lv.id] && state.tests[lv.id].passed ? 'К ступеням' : 'К тесту ступени'));
 
     var el = document.createElement('div');
     el.className = 'modal';
     el.innerHTML = '<div class="modal-backdrop" data-close></div>' +
-      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="lessonTitle">' +
+      '<div class="modal-card' + (learn.reading ? ' is-reading' : '') + '" role="dialog" aria-modal="true" aria-labelledby="lessonTitle">' +
+      /* п.85: тонкий прогресс-бар чтения сверху модалки */
+      '<div class="lesson-progress" aria-hidden="true"><i id="lessonBar"></i></div>' +
       '<button type="button" class="modal-close" data-close aria-label="Закрыть">×</button>' +
       '<div class="lesson-head" style="--c:' + lv.color + '">' +
       '<span class="lesson-kicker">Ступень ' + lv.num + ' · ' + esc(lv.rank) + '</span>' +
       '<h3 id="lessonTitle">' + esc(ls.title) + '</h3>' +
-      '<div class="lesson-meta">Урок ' + idxGlobal + ' из ' + TOTAL_LESSONS + ' · примерно ' + ls.minutes + ' минут</div></div>' +
+      /* п.93: оценка времени чтения — слова / 150 */
+      '<div class="lesson-meta">Урок ' + idxGlobal + ' из ' + TOTAL_LESSONS + ' · ~' + readingMinutes(ls) + ' мин чтения</div>' +
+      bmChip +
+      /* п.92/95/100: инструменты урока */
+      '<div class="lesson-tools" role="group" aria-label="Инструменты урока">' +
+      '<button type="button" class="lesson-tool" id="ltReading" aria-pressed="' + (learn.reading ? 'true' : 'false') + '" title="Режим чтения: крупный шрифт и узкая колонка">Аа</button>' +
+      '<button type="button" class="lesson-tool' + (bm ? ' is-on' : '') + '" id="ltBookmark" aria-pressed="' + (bm ? 'true' : 'false') + '" title="Закладка: запомнить место в уроке">' + (bm ? 'В закладке' : 'Закладка') + '</button>' +
+      '<button type="button" class="lesson-tool" id="ltPrint" title="Распечатать урок (только текст)">Печать</button>' +
+      '</div></div>' +
       '<div class="lesson-body">' + body + '</div>' +
       '<div class="lesson-foot">' +
       '<div class="lesson-pn">' +
@@ -430,8 +583,36 @@
       '<span class="lesson-foot-note">Прогресс сохраняется автоматически</span></div></div>';
     openModalEl(el);
     buildLessonToc(el, ls.id);
+    bindTermTips(el.querySelector('.lesson-body'));
+    bindLessonProgress(el, ls);
 
     el.addEventListener('click', function (e) {
+      var remember = e.target.closest('.ls-remember');
+      if (remember) { toggleFact(remember, ls); return; }
+      var more = e.target.closest('[data-goto-term]');
+      if (more) { focusGlossary(more.getAttribute('data-goto-term')); return; }
+      var taskBtn = e.target.closest('.lesson-task-btn');
+      if (taskBtn) {
+        closeModal();
+        setTimeout(function () { openModel(taskBtn.getAttribute('data-task-model'), taskBtn.getAttribute('data-task-part')); }, 60);
+        return;
+      }
+      var tool = e.target.closest('.lesson-tool');
+      if (tool) {
+        if (tool.id === 'ltReading') {
+          var card = el.querySelector('.modal-card');
+          card.classList.toggle('is-reading');
+          learn.reading = card.classList.contains('is-reading');
+          tool.setAttribute('aria-pressed', learn.reading ? 'true' : 'false');
+          saveLearn();
+        } else if (tool.id === 'ltPrint') {
+          window.print();
+        } else if (tool.id === 'ltBookmark') {
+          toggleBookmark(el, ls, tool);
+        }
+        return;
+      }
+      if (e.target.closest('#ltBmGo')) { restoreBookmark(el, ls); return; }
       var term = e.target.closest('.term-chip');
       if (term) { focusGlossary(term.getAttribute('data-term')); return; }
       var mb = e.target.closest('.lesson-model-btn');
@@ -455,6 +636,56 @@
         }
       }
     });
+  }
+
+  /* п.91/102: подсказка к термину с переходом «углубиться» в словарь */
+  function bindTermTips(bodyEl) {
+    var tip = document.createElement('div');
+    tip.className = 'term-tip';
+    tip.hidden = true;
+    bodyEl.appendChild(tip);
+    function hide() { tip.hidden = true; }
+    function show(btn) {
+      var term = btn.getAttribute('data-term');
+      if (!term) return;
+      tip.innerHTML = '<b>' + esc(term) + '</b>' + esc(btn.getAttribute('data-tip') || '') +
+        '<button type="button" class="term-tip-more" data-goto-term="' + esc(term) + '">Углубиться в словарь →</button>';
+      tip.hidden = false;
+      var cr = bodyEl.getBoundingClientRect();
+      var br = btn.getBoundingClientRect();
+      var left = Math.max(12, Math.min(br.left - cr.left, cr.width - tip.offsetWidth - 12));
+      var top = bodyEl.scrollTop + br.bottom - cr.top + 8;
+      if (top + tip.offsetHeight > bodyEl.scrollTop + cr.height - 12) {
+        top = Math.max(8, bodyEl.scrollTop + br.top - cr.top - tip.offsetHeight - 8);
+      }
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    }
+    bodyEl.addEventListener('mouseover', function (e) {
+      var t = e.target.closest('.ls-term');
+      if (t) { show(t); return; }
+      if (!e.target.closest('.term-tip')) hide();
+    });
+    bodyEl.addEventListener('click', function (e) {
+      var t = e.target.closest('.ls-term');
+      if (t) show(t);
+    });
+  }
+
+  /* п.85/86: прогресс чтения + автопометка «пройдено», когда долистал до конца */
+  function bindLessonProgress(el, ls) {
+    var bodyEl = el.querySelector('.lesson-body');
+    var bar = el.querySelector('#lessonBar');
+    if (!bodyEl || !bar) return;
+    var marked = false;
+    function update() {
+      var max = bodyEl.scrollHeight - bodyEl.clientHeight;
+      var pct = max > 4 ? Math.min(100, Math.round(bodyEl.scrollTop / max * 100)) : 100;
+      bar.style.width = pct + '%';
+      if (pct >= 96 && !marked) { marked = true; markLesson(ls); }
+    }
+    bodyEl.addEventListener('scroll', update, { passive: true });
+    update();
   }
 
   /* п.36: оглавление урока — секции: h4-блоки, «Термины урока», «3D-модель» */
@@ -756,7 +987,7 @@
     if (!qs.length) { toast('Вопросы не найдены.'); return; }
     var pass = cfg.pass || Math.ceil(qs.length * 0.7);
     var color = cfg.color || '#7cf29b';
-    var st = { i: 0, score: 0, picked: -1, answered: false, result: false, actions: [] };
+    var st = { i: 0, score: 0, picked: -1, answered: false, result: false, actions: [], answers: [] };
 
     var el = document.createElement('div');
     el.className = 'modal';
@@ -814,6 +1045,7 @@
       if (idx < 0 || idx >= q.options.length) return;
       st.picked = idx;
       st.answered = true;
+      st.answers[st.i] = { picked: idx };
       if (idx === q.correct) st.score++;
       paint();
     }
@@ -829,6 +1061,17 @@
       barEl.style.width = '100%';
       var pct = total ? Math.round(score / total * 100) : 0;
 
+      /* п.98: разбор всех вопросов с объяснениями */
+      var review = qs.map(function (q, i) {
+        var a = st.answers[i] || {};
+        var ok = a.picked === q.correct;
+        return '<div class="qr-item ' + (ok ? 'is-ok' : 'is-bad') + '">' +
+          '<div class="qr-q"><span class="qr-n">' + (i + 1) + '</span>' + esc(q.q) + '</div>' +
+          '<div class="qr-a">' + (ok ? 'Верно: ' : 'Твой ответ: ' + esc(q.options[a.picked] || '—') + ' · верно: ') + esc(q.options[q.correct]) + '</div>' +
+          (q.explain ? '<div class="qr-e">' + esc(q.explain) + '</div>' : '') +
+          '</div>';
+      }).join('');
+
       body.innerHTML = '<div class="quiz-result quiz-result-modal">' +
         '<div class="score-ring" style="--score:' + pct + '"><div class="score-num">' + score + '/' + total +
         '<small>правильных</small></div></div>' +
@@ -841,7 +1084,8 @@
         }).join('') +
         '</div>' +
         (info.note ? '<div class="result-note">' + esc(info.note) + '</div>' : '') +
-        '</div>';
+        '</div>' +
+        (qs.length ? '<details class="quiz-review"><summary>Разбор всех вопросов</summary>' + review + '</details>' : '');
       foot.innerHTML = '';
       body.scrollTop = 0;
     }
@@ -969,11 +1213,125 @@
     if (sec) setTimeout(function () { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   }
 
+  /* ================= ВОЛНА 5: КАРТА ДОСТИЖЕНИЙ, ФЛЕШ-КАРТОЧКИ, МОИ ФАКТЫ ================= */
+  /* п.99: карта прогресса «путь биолога» — SVG-линия с пятью станциями */
+  function renderPathMap() {
+    var host = $('pathMap');
+    if (!host) return;
+    var n = LEVELS.length;
+    if (!n) { host.innerHTML = ''; return; }
+    var W = 760, H = 152;
+    var xs = [];
+    for (var i = 0; i < n; i++) xs.push(Math.round(60 + i * (W - 120) / (n - 1)));
+    var d = 'M ' + xs[0] + ' 62';
+    for (var j = 1; j < n; j++) d += ' Q ' + Math.round((xs[j - 1] + xs[j]) / 2) + ' 22 ' + xs[j] + ' 62';
+    var nodes = LEVELS.map(function (lv, i) {
+      var t = state.tests[lv.id];
+      var passed = !!(t && t.passed);
+      var isCur = currentLevel().id === lv.id && !passed;
+      var words = esc(lv.title).split(' ');
+      var half = Math.ceil(words.length / 2);
+      return '<g class="path-node' + (passed ? ' is-done' : '') + (isCur ? ' is-current' : '') +
+        (levelUnlocked(lv) ? '' : ' is-locked') + '" data-step="' + lv.id + '" style="--c:' + lv.color + '">' +
+        '<circle cx="' + xs[i] + '" cy="62" r="17" class="pn-circle"></circle>' +
+        '<text x="' + xs[i] + '" y="67" text-anchor="middle" class="pn-num">' + (passed ? '✓' : lv.num) + '</text>' +
+        '<text x="' + xs[i] + '" y="106" text-anchor="middle" class="pn-title">' + words.slice(0, half).join(' ') + '</text>' +
+        (words.length > 1 ? '<text x="' + xs[i] + '" y="121" text-anchor="middle" class="pn-title">' + words.slice(half).join(' ') + '</text>' : '') +
+        '</g>';
+    }).join('');
+    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Карта прогресса «путь биолога»: пять ступеней">' +
+      '<path class="pn-line" d="' + d + '"></path>' + nodes + '</svg>';
+  }
+
+  /* п.97: флеш-карточки по терминам пройденных ступеней */
+  function openFlashcards() {
+    var seen = {}, cards = [];
+    LEVELS.filter(function (lv) { return levelDone(lv); }).forEach(function (lv) {
+      lv.lessons.forEach(function (ls) {
+        ls.terms.forEach(function (t) {
+          var g = GLOSS_MAP[norm(t)];
+          var key = norm(t);
+          if (!g || seen[key]) return;
+          seen[key] = 1;
+          cards.push({ term: g.t, def: g.d });
+        });
+      });
+    });
+    if (!cards.length) {
+      toast('Карточки собираются из терминов пройденных ступеней — сначала пройди уроки.');
+      return;
+    }
+    cards = shuffle(cards);
+    var fc = { i: 0, known: 0, unknown: 0, flipped: false };
+
+    var el = document.createElement('div');
+    el.className = 'modal';
+    el.innerHTML = '<div class="modal-backdrop" data-close></div>' +
+      '<div class="modal-card fc-modal-card" role="dialog" aria-modal="true" aria-label="Карточки повторения">' +
+      '<button type="button" class="modal-close" data-close aria-label="Закрыть">×</button>' +
+      '<div class="fc-head"><span class="lesson-kicker" style="--c:#7cf29b">Карточки повторения</span>' +
+      '<span class="fc-step" id="fcStep"></span></div>' +
+      '<div class="fc-body" id="fcBody"></div>' +
+      '<div class="fc-foot"><button type="button" class="btn btn-ghost btn-small" id="fcNo">Не знаю</button>' +
+      '<button type="button" class="btn btn-primary btn-small" id="fcYes">Знаю</button></div></div>';
+    openModalEl(el);
+
+    var bodyEl = el.querySelector('#fcBody');
+    var stepEl = el.querySelector('#fcStep');
+
+    function paint() {
+      var c = cards[fc.i];
+      stepEl.textContent = 'Карточка ' + (fc.i + 1) + ' из ' + cards.length + ' · знаю: ' + fc.known;
+      bodyEl.innerHTML = '<button type="button" class="fc-card' + (fc.flipped ? ' is-flipped' : '') + '" id="fcCard" aria-label="Перевернуть карточку">' +
+        '<span class="fc-face fc-term">' + esc(c.term) + '<small>нажми, чтобы увидеть определение</small></span>' +
+        '<span class="fc-face fc-def">' + esc(c.def) + '</span></button>';
+    }
+    function advance() {
+      if (fc.i < cards.length - 1) {
+        fc.i++;
+        fc.flipped = false;
+        paint();
+      } else {
+        var pct = Math.round(fc.known / cards.length * 100);
+        bodyEl.innerHTML = '<div class="fc-done"><div class="score-ring" style="--score:' + pct + '"><div class="score-num">' +
+          fc.known + '/' + cards.length + '<small>знаю</small></div></div>' +
+          '<p>Не знаю: ' + fc.unknown + '. Повтори эти термины в словаре и возвращайся.</p>' +
+          '<div class="result-actions"><button type="button" class="btn btn-primary btn-small" id="fcAgain">Ещё раз</button>' +
+          '<button type="button" class="btn btn-ghost btn-small" data-close>Закрыть</button></div></div>';
+        stepEl.textContent = 'Готово';
+      }
+    }
+
+    el.addEventListener('click', function (e) {
+      if (e.target.closest('#fcCard')) { fc.flipped = !fc.flipped; paint(); return; }
+      if (e.target.closest('#fcAgain')) { closeModal(); setTimeout(openFlashcards, 160); return; }
+      if (e.target.closest('#fcYes')) { fc.known++; advance(); return; }
+      if (e.target.closest('#fcNo')) { fc.unknown++; advance(); return; }
+    });
+    paint();
+  }
+
+  /* п.96: список «Мои факты» в разделе Факты */
+  function renderSavedFacts() {
+    var host = $('savedFacts');
+    if (!host) return;
+    if (!learn.facts.length) { host.hidden = true; host.innerHTML = ''; return; }
+    host.hidden = false;
+    host.innerHTML = '<div class="sf-head"><b>Мои факты</b><span>Сохранено из уроков: ' + learn.facts.length + '</span></div>' +
+      '<div class="sf-grid">' + learn.facts.map(function (f) {
+        return '<article class="sf-card"><div class="sf-top"><span>' + esc(f.title) + '</span>' +
+          '<button type="button" class="sf-del" data-fid="' + esc(f.id) + '" aria-label="Удалить факт">×</button></div>' +
+          '<p>' + esc(f.text) + '</p></article>';
+      }).join('') + '</div>';
+  }
+
   /* ================= ОБЩЕЕ ОБНОВЛЕНИЕ ================= */
   function renderAll() {
     renderDashboard();
     renderLevels();
     renderAchievements();
+    renderPathMap();
+    renderSavedFacts();
     renderExam();
   }
 
@@ -1034,6 +1392,24 @@
       if (chip) openLevel(chip.getAttribute('data-step'));
     });
 
+    /* волна 5: карта достижений, флеш-карточки, «Мои факты» */
+    var map = $('pathMap');
+    if (map) map.addEventListener('click', function (e) {
+      var node = e.target.closest('.path-node');
+      if (node) openLevel(node.getAttribute('data-step'));
+    });
+    var fcBtn = $('flashcardsBtn');
+    if (fcBtn) fcBtn.addEventListener('click', openFlashcards);
+    var sf = $('savedFacts');
+    if (sf) sf.addEventListener('click', function (e) {
+      var del = e.target.closest('.sf-del');
+      if (!del) return;
+      var fid = del.getAttribute('data-fid');
+      learn.facts = learn.facts.filter(function (f) { return f.id !== fid; });
+      saveLearn();
+      renderSavedFacts();
+    });
+
     var search = $('glossarySearch');
     if (search) {
       search.addEventListener('input', function () {
@@ -1061,6 +1437,7 @@
 
   function init() {
     load();
+    loadLearn();
     renderGlossaryCats();
     renderGlossary();
     renderAll();

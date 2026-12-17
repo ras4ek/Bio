@@ -2234,3 +2234,161 @@ mark {
     width: auto; max-height: 62%;
   }
 }
+
+/* ===== Волна 5: курс и уроки (пункты 85–102) ===== */
+
+/* п.85: тонкий прогресс-бар чтения сверху модалки урока */
+.modal-card { position: relative; }
+.lesson-progress { position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 3; pointer-events: none; }
+.lesson-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7aa5f8, #7cf29b); transition: width .12s linear; }
+
+/* п.86: пройденные уроки зачёркнуты */
+.lesson-row.is-done .lesson-title { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* п.92/95/100: инструменты урока (Аа, закладка, печать) */
+.lesson-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.lesson-tool {
+  appearance: none; border: 1px solid var(--line-strong); background: rgba(var(--ink-rgb), .03);
+  color: var(--text-soft); font-size: var(--fs-12); font-weight: 700;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.lesson-tool:hover { border-color: rgba(122, 165, 248, .55); color: var(--text); }
+.lesson-tool.is-on { background: rgba(122, 165, 248, .14); border-color: rgba(122, 165, 248, .5); color: var(--accent-deep-2); }
+.lesson-bm-chip {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+  appearance: none; border: 1px dashed rgba(122, 165, 248, .5); background: rgba(122, 165, 248, .08);
+  color: var(--text-soft); font-size: var(--fs-12); font-weight: 700; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+}
+.lesson-bm-chip:hover { color: var(--text); }
+
+/* п.92: режим чтения — крупный шрифт и узкая колонка */
+.lesson-body { position: relative; }
+.modal-card.is-reading .lesson-body { font-size: var(--fs-16); }
+.modal-card.is-reading .lesson-body .lead-p { font-size: var(--fs-18); }
+.modal-card.is-reading .lesson-body p,
+.modal-card.is-reading .lesson-body li { font-size: var(--fs-16); line-height: 1.7; }
+.modal-card.is-reading .lesson-body > *:not(.lesson-toc) { max-width: 620px; margin-left: auto; margin-right: auto; }
+
+/* п.89: главные выводы; п.90: практическое задание */
+.lesson-takeaways, .lesson-task {
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 14px 16px; margin: 14px 0; background: rgba(var(--ink-rgb), .025);
+}
+.lesson-takeaways { border-left: 3px solid var(--mint); }
+.lesson-task { border-left: 3px solid rgba(91, 141, 239, .7); }
+.lt-title { display: block; font-size: var(--fs-12); font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--mint); margin-bottom: 8px; }
+.lesson-task .lt-title { color: rgba(91, 141, 239, .9); }
+.lesson-task p { margin: 0 0 10px; }
+.lesson-takeaways ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
+.lesson-takeaways li { position: relative; padding-left: 19px; }
+.lesson-takeaways li::before { content: '✓'; position: absolute; left: 0; top: 0; width: auto; height: auto; background: none; box-shadow: none; border-radius: 0; color: var(--mint); font-weight: 800; }
+
+/* п.91/102: термины в тексте урока + подсказка */
+.ls-term {
+  appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
+  border-bottom: 2px dotted color-mix(in srgb, var(--mint) 65%, transparent); cursor: help;
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.ls-term:hover { color: var(--text); border-bottom-color: var(--mint); }
+.term-tip {
+  position: absolute; z-index: 6; max-width: 300px;
+  background: var(--bg-raise); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  padding: 10px 12px; font-size: var(--fs-12); line-height: var(--lh-base); color: var(--text-2);
+  box-shadow: 0 12px 30px rgba(var(--ink-rgb), .18);
+}
+.term-tip b { display: block; color: var(--text); margin-bottom: 3px; }
+.term-tip-more { display: inline-block; margin-top: 7px; background: none; border: 0; padding: 0; font-size: var(--fs-12); font-weight: 700; color: var(--mint); cursor: pointer; }
+.term-tip-more:hover { text-decoration: underline; }
+
+/* п.96: «запомнить» факт */
+.lesson-note .ln-body { display: block; }
+.ls-remember {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 8px;
+  appearance: none; background: none; border: 1px solid var(--line-strong); border-radius: 999px;
+  padding: 4px 10px; font-size: var(--fs-12); font-weight: 700; color: var(--text-soft); cursor: pointer;
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.ls-remember:hover:not(:disabled) { border-color: rgba(124, 242, 155, .5); color: var(--text); }
+.ls-remember:disabled { opacity: .7; cursor: default; }
+
+/* п.96: «Мои факты» в разделе Факты */
+.saved-facts { margin-top: 22px; }
+.sf-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.sf-head b { font-size: var(--fs-18); }
+.sf-head span { font-size: var(--fs-12); color: var(--muted); }
+.sf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.sf-card { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; background: rgba(var(--ink-rgb), .025); }
+.sf-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--fs-12); color: var(--muted); }
+.sf-del { appearance: none; border: 0; background: none; color: var(--muted); font-size: var(--fs-16); line-height: 1; padding: 2px 5px; cursor: pointer; }
+.sf-del:hover { color: var(--text); }
+.sf-card p { margin: 8px 0 0; font-size: var(--fs-14); color: var(--text-2); }
+
+/* п.99: карта достижений «путь биолога» */
+.course-map { margin-top: 18px; padding: 18px 20px 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card-grad); }
+.map-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.map-title { display: block; font-weight: 800; font-size: var(--fs-18); letter-spacing: -.01em; }
+.map-hint { display: block; font-size: var(--fs-12); color: var(--muted); margin-top: 2px; }
+#pathMap svg { width: 100%; height: auto; display: block; }
+.pn-line { fill: none; stroke: var(--line-strong); stroke-width: 3; stroke-dasharray: 2 8; stroke-linecap: round; }
+.path-node { cursor: pointer; }
+.pn-circle { fill: var(--bg-raise); stroke: var(--line-strong); stroke-width: 2; transition: fill var(--t-fast) var(--ease), stroke var(--t-fast) var(--ease); }
+.path-node:hover .pn-circle { stroke: var(--c); }
+.path-node.is-done .pn-circle { fill: var(--c); stroke: var(--c); }
+.path-node.is-done .pn-num { fill: #fff; }
+.path-node.is-current .pn-circle { stroke: var(--c); stroke-width: 3.5; fill: color-mix(in srgb, var(--c) 16%, var(--bg-raise)); }
+.path-node.is-locked { opacity: .45; cursor: default; }
+.pn-num { font-size: 14px; font-weight: 800; fill: var(--text-soft); }
+.pn-title { font-size: 11px; font-weight: 600; fill: var(--muted); }
+.path-node.is-done .pn-title { fill: var(--text-2); }
+
+/* п.97: флеш-карточки */
+.fc-modal-card { width: min(520px, 94vw); }
+.fc-head { display: flex; justify-content: space-between; align-items: center; gap: 30px; padding: 20px 56px 0 24px; }
+.fc-step { font-size: var(--fs-12); color: var(--muted); }
+.fc-body { padding: 18px 24px; min-height: 236px; display: grid; }
+.fc-card { position: relative; width: 100%; min-height: 214px; border: 0; background: none; cursor: pointer; perspective: 1200px; }
+.fc-face {
+  position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; padding: 20px;
+  border-radius: var(--r-md); border: 1px solid var(--line-strong);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  transition: transform .35s var(--ease);
+}
+.fc-term { font-size: var(--fs-28); font-weight: 800; letter-spacing: -.01em; color: var(--text); background: var(--card-grad); }
+.fc-term small { font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
+.fc-def { font-size: var(--fs-16); color: var(--text-2); background: rgba(124, 242, 155, .1); border-color: rgba(124, 242, 155, .3); transform: rotateY(180deg); }
+.fc-card.is-flipped .fc-term { transform: rotateY(180deg); }
+.fc-card.is-flipped .fc-def { transform: rotateY(360deg); }
+.fc-foot { display: flex; justify-content: space-between; gap: 10px; padding: 0 24px 20px; }
+.fc-done { place-self: center; text-align: center; display: grid; gap: 12px; justify-items: center; padding: 10px 0; }
+
+/* п.98: разбор вопросов теста ступени */
+.quiz-review { margin: 14px 18px 18px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px 14px; font-size: var(--fs-14); }
+.quiz-review summary { cursor: pointer; font-weight: 700; padding: 9px 0; color: var(--text); }
+.qr-item { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 5px; }
+.qr-q { font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: baseline; }
+.qr-n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-12); font-weight: 800; background: rgba(var(--ink-rgb), .08); }
+.qr-item.is-ok .qr-n { background: rgba(124, 242, 155, .2); }
+.qr-item.is-bad .qr-n { background: rgba(251, 113, 133, .18); }
+.qr-a { font-size: var(--fs-12); color: var(--text-soft); padding-left: 28px; }
+.qr-e { font-size: var(--fs-12); color: var(--muted); padding-left: 28px; }
+
+/* п.100: печать урока — только текст, без шапки/футера */
+@media print {
+  body > *:not(.modal) { display: none !important; }
+  body.modal-lock { overflow: visible; }
+  .modal { position: static; display: block; }
+  .modal-backdrop, .modal-close, .lesson-foot, .lesson-toc, .lesson-tools, .lesson-progress,
+  .lesson-bm-chip, .term-tip, .lesson-pn { display: none !important; }
+  .modal-card {
+    position: static; display: block; width: 100%; max-width: none; max-height: none;
+    margin: 0; border: 0; box-shadow: none; border-radius: 0; background: #fff; color: #000;
+  }
+  .lesson-head { background: none; border-bottom: 1px solid #000; }
+  .lesson-body { position: static; overflow: visible; max-height: none; padding: 14px 0 0; font-size: 12pt; }
+  .lesson-body * { color: #000 !important; }
+  .lesson-note, .lesson-takeaways, .lesson-task, .lesson-terms, .lesson-model-btn {
+    border-color: #999 !important; background: none !important; box-shadow: none !important;
+  }
+  .ls-term, .term-chip { border-bottom: 0; }
+}
