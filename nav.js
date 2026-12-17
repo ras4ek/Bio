@@ -87,7 +87,8 @@
     } catch (e) { return []; }
   }
   function saveHistory(list) {
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch (e) {}
+    /* п.161: запись через общий помощник — квота/приватный режим с тостом */
+    window.__bioStoreSet(HISTORY_KEY, JSON.stringify(list));
   }
   function recordVisit(id, name) {
     var list = loadHistory();

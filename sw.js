@@ -1,8 +1,16 @@
 /* БиоЛаб — service worker: офлайн-режим.
-   Стратегия: кэш-приоритет для оболочки сайта (первыми — при установке),
-   кэш-с-обновлением для остальных запросов; GLB-модель кэшируется
-   после первой загрузки, чтобы анатомия работала и без сети. */
-var CACHE = 'biolab-v18';
+   Три кэша (п.169/170):
+   • biolab-v19      — оболочка сайта: precache при установке + навигация;
+   • biolab-glb-v19  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
+   • biolab-rt-v19   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
+   Активация удаляет кэши прошлых версий и сообщает странице об обновлении (п.162). */
+var VERSION = 'v19';
+var CACHE = 'biolab-' + VERSION;
+var GLB_CACHE = 'biolab-glb-' + VERSION;
+var RT_CACHE = 'biolab-rt-' + VERSION;
+var CURRENT = [CACHE, GLB_CACHE, RT_CACHE];
+var RT_LIMIT = 20; /* п.169: лимит динамических ресурсов, чтобы кэш не раздувался */
+
 var CORE = [
   './',
   'index.html',
@@ -22,7 +30,11 @@ var CORE = [
   'manifest.json',
   'favicon.svg',
   'icon.svg',
-  'icon-maskable.svg'
+  'icon-maskable.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-192-maskable.png',
+  'icon-512-maskable.png'
 ];
 
 self.addEventListener('install', function (e) {
@@ -34,10 +46,30 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
+      /* п.170: удаляем все кэши не текущей версии.
+         п.162: если кэши biolab-* прошлой версии существовали — это обновление,
+         а не первый визит: сообщаем страницам, чтобы показали тост. */
+      var stale = keys.filter(function (k) { return CURRENT.indexOf(k) < 0; });
+      var isUpdate = stale.some(function (k) { return k.indexOf('biolab-') === 0; });
+      return Promise.all(stale.map(function (k) { return caches.delete(k); }))
+        .then(function () { return self.clients.claim(); })
+        .then(function () {
+          if (!isUpdate) return;
+          return self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then(function (cs) {
+            cs.forEach(function (c) { c.postMessage({ type: 'BIOLAB_UPDATE' }); });
+          });
+        });
+    })
   );
 });
+
+/* п.169: LRU-подрезка динамического кэша — держим не больше RT_LIMIT записей */
+function trimRT(c) {
+  return c.keys().then(function (ks) {
+    if (ks.length <= RT_LIMIT) return;
+    return Promise.all(ks.slice(0, ks.length - RT_LIMIT).map(function (k) { return c.delete(k); }));
+  });
+}
 
 self.addEventListener('fetch', function (e) {
   var req = e.request;
@@ -59,30 +91,37 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // Ресурсы: stale-while-revalidate — мгновенно из кэша, фоном обновляем.
   // Тяжёлые ассеты (GLB-модель) — строго «сначала кэш»: отдаём из кэша
   // сразу и НЕ перезагружаем в фоне, иначе 8 МБ качаются при каждом открытии.
+  // Отдельный кэш с версией в имени: старые GLB не копятся — прошлая версия
+  // целиком удаляется при активации (пп.169/170).
   if (/\.glb($|\?)/.test(url.pathname)) {
     e.respondWith(
-      caches.match(req).then(function (hit) {
-        if (hit) return hit;
-        return fetch(req).then(function (res) {
-          if (res.ok) {
-            var copy = res.clone();
-            caches.open(CACHE).then(function (c) { c.put(req, copy); });
-          }
-          return res;
+      caches.open(GLB_CACHE).then(function (c) {
+        return c.match(req).then(function (hit) {
+          if (hit) return hit;
+          return fetch(req).then(function (res) {
+            if (res.ok) c.put(req, res.clone());
+            return res;
+          });
         });
       })
     );
     return;
   }
+
+  // Файлы оболочки — в основной кэш (не подрезается), прочие same-origin
+  // ресурсы — в динамический с LRU-лимитом: stale-while-revalidate.
+  var isCore = CORE.indexOf(url.pathname.replace(/^\//, '')) >= 0;
   e.respondWith(
     caches.match(req).then(function (hit) {
       var network = fetch(req, { cache: 'no-cache' }).then(function (res) {
         if (res.ok) {
           var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+          caches.open(isCore ? CACHE : RT_CACHE).then(function (c) {
+            c.put(req, copy);
+            if (!isCore) trimRT(c);
+          });
         }
         return res;
       }).catch(function () {

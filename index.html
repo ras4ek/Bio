@@ -602,6 +602,13 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
           <span class="footer-version"><i></i>v1.0</span>
           <span>© <span id="footerYear">2026</span> БиоЛаб</span>
         </p>
+        <p class="footer-install">
+          <button type="button" class="btn btn-small btn-install" id="installBtn" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Установить БиоЛаб
+          </button>
+          <span class="install-ios-hint" id="installIosHint" hidden>На iPhone: «Поделиться» → «На экран «Домой»» — и БиоЛаб открывается как приложение.</span>
+        </p>
       </div>
       <nav class="footer-col" aria-label="Изучение">
         <h4>Изучение</h4>
@@ -721,8 +728,28 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
   <script src="models.js"></script>
   <script src="anatomy.js"></script>
   <script>
-    /* PWA: офлайн-режим */
+    /* PWA: офлайн-режим + тост «доступна новая версия» (п.162).
+       Два пути: SW при активации новой версии шлёт BIOLAB_UPDATE, а если
+       обновление успело активироваться во время навигации — ловим
+       controllerchange (контроллер сменился уже ПОСЛЕ загрузки страницы).
+       Первый визит (страница ещё не была под контролем SW) — тоста нет. */
+    window.__bioPendingUpdate = false;
     if ('serviceWorker' in navigator) {
+      if (navigator.serviceWorker.controller) {
+        var __bioHadCtrl = true;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!__bioHadCtrl) return;
+          __bioHadCtrl = false;
+          if (window.__bioShowUpdateToast) window.__bioShowUpdateToast();
+          else window.__bioPendingUpdate = true;
+        });
+      }
+      navigator.serviceWorker.addEventListener('message', function (e) {
+        if (e.data && e.data.type === 'BIOLAB_UPDATE') {
+          if (window.__bioShowUpdateToast) window.__bioShowUpdateToast();
+          else window.__bioPendingUpdate = true;
+        }
+      });
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').catch(function () {});
       });

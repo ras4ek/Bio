@@ -7,6 +7,25 @@
 
   function $(id) { return document.getElementById(id); }
 
+  /* ---------- п.161: надёжная запись в localStorage ----------
+   Все записи прогресса идут через один помощник: приватный режим и переполнение
+   квоты не роняют страницу и не глотают ошибку молча — показываем тост (один раз
+   за сессию), а факт ошибки остаётся в консоли. Чтение остаётся в try/catch
+   по месту: битый JSON просто означает «начинаем с пустого состояния». */
+  var quotaWarned = false;
+  function storageSet(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch (err) {
+      if (window.console) console.warn('localStorage: запись не удалась (' + key + ')', err);
+      if (!quotaWarned) {
+        quotaWarned = true;
+        showToast('Память устройства заполнена — прогресс может не сохраниться', 'error');
+      }
+    }
+  }
+  /* модули без своего помощника (learn.js, nav.js, animals.js) пишут через него же */
+  window.__bioStoreSet = storageSet;
+
   /* ---------- пп.148/155/157: idle-построения и отложенная гидрация секций ---------- */
   var PERF_DEBUG = location.search.indexOf('debug=perf') >= 0;
   window.__bioPerfMarks = [];
@@ -166,7 +185,7 @@
       var next = order[(order.indexOf(cur) + 1) % order.length];
       try {
         if (next === 'auto') localStorage.removeItem(THEME_KEY);
-        else localStorage.setItem(THEME_KEY, next);
+        else storageSet(THEME_KEY, next);
       } catch (e) {}
       applyTheme();
       showToast(next === 'auto' ? 'Тема следит за настройками системы' :
@@ -217,7 +236,7 @@
     if (seen) return;
     function close() {
       wl.classList.remove('is-open');
-      try { localStorage.setItem(WELCOME_KEY, '1'); } catch (err) {}
+      storageSet(WELCOME_KEY, '1');
       setTimeout(function () { wl.hidden = true; }, 320);
     }
     wl.hidden = false;
@@ -246,7 +265,7 @@
     } catch (e) {}
   }
   function saveProgress() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ parts: state.studied, quizBest: state.quizBest })); } catch (e) {}
+    storageSet(STORAGE_KEY, JSON.stringify({ parts: state.studied, quizBest: state.quizBest }));
   }
 
   /* ---------- сборка моделей ---------- */
@@ -459,7 +478,7 @@
     } catch (e) {}
   }
   function saveLabPrefs() {
-    try { localStorage.setItem('biolab.lab3.v1', JSON.stringify(labPrefs)); } catch (e) {}
+    storageSet('biolab.lab3.v1', JSON.stringify(labPrefs));
   }
   function audioCtx() {
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -862,7 +881,7 @@
     } catch (e) {}
   }
   function saveStructData() {
-    try { localStorage.setItem(STRUCT_KEY, JSON.stringify(structData)); } catch (e) {}
+    storageSet(STRUCT_KEY, JSON.stringify(structData));
   }
   function toggleFav(id) {
     var i = structData.fav.indexOf(id);
@@ -1185,7 +1204,7 @@
     } catch (e) {}
   }
   function saveQuizStore() {
-    try { localStorage.setItem(QUIZ_KEY, JSON.stringify(quizStore)); } catch (e) {}
+    storageSet(QUIZ_KEY, JSON.stringify(quizStore));
   }
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -2373,7 +2392,7 @@
         var b = e.target.closest('button[data-ls]');
         if (!b) return;
         labelSize = b.getAttribute('data-ls');
-        try { localStorage.setItem(LS_KEY, labelSize); } catch (err) {}
+        storageSet(LS_KEY, labelSize);
         applyLabelSize();
       });
       applyLabelSize();
@@ -2385,7 +2404,7 @@
       try {
         var r = window.__bioRenderer;
         if (!r || !r.gl || !r.model) return;
-        localStorage.setItem(CAM_KEY, JSON.stringify({
+        storageSet(CAM_KEY, JSON.stringify({
           modelId: state.modelId,
           yaw: r.goal.yaw, pitch: r.goal.pitch, zoom: r.goal.zoom,
           target: r.goalTarget.slice()
@@ -2562,7 +2581,7 @@
     tip.addEventListener('click', function (e) {
       if (!e.target.closest('.onb-ok')) return;
       tip.classList.remove('is-show');
-      try { localStorage.setItem(ONBOARD_KEY, '1'); } catch (err) {}
+      storageSet(ONBOARD_KEY, '1');
       setTimeout(function () { tip.remove(); }, 380);
     });
   }
@@ -2606,6 +2625,62 @@
     showToast('Включён режим производительности', 'info');
   });
 
+  /* ---------- п.162: тост «доступна новая версия» ----------
+   SW при активации новой версии (это не первый визит — были кэши biolab-*)
+   шлёт BIOLAB_UPDATE; страница показывает небыстрый тост с кнопкой «Обновить».
+   Клик — перезагрузка: новый SW уже активен (skipWaiting в install). */
+  window.__bioShowUpdateToast = function () {
+    if ($('updateToast')) return;
+    var el = document.createElement('div');
+    el.className = 'update-toast';
+    el.id = 'updateToast';
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="update-toast-text">Доступна новая версия БиоЛаб</span>' +
+      '<button type="button" class="btn btn-small btn-primary" id="updateReload">Обновить</button>';
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('is-show'); });
+    el.addEventListener('click', function (e) {
+      if (!e.target.closest('#updateReload')) return;
+      el.classList.remove('is-show');
+      window.location.reload();
+    });
+  };
+  if (window.__bioPendingUpdate) window.__bioShowUpdateToast();
+
+  /* ---------- п.163: кнопка «Установить БиоЛаб» ----------
+   Кнопка появляется только когда браузер прислал beforeinstallprompt; после
+   установки (appinstalled) или в standalone-режиме скрыта. На iOS события нет —
+   показываем подсказку про «Поделиться → На экран Домой». */
+  function initInstallButton() {
+    var btn = $('installBtn');
+    var hint = $('installIosHint');
+    if (!btn && !hint) return;
+    var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    if (standalone || navigator.standalone) return; /* уже установлено */
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferred = e;
+      if (btn) { btn.hidden = false; if (hint) hint.hidden = true; }
+    });
+    if (btn) btn.addEventListener('click', function () {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred.userChoice.then(function (res) {
+        if (res && res.outcome === 'accepted') showToast('БиоЛаб установлен — ищи на экране приложений', 'success');
+        deferred = null;
+        btn.hidden = true;
+      }).catch(function () { /* пользователь закрыл системный диалог — кнопка остаётся */ });
+    });
+    window.addEventListener('appinstalled', function () {
+      deferred = null;
+      if (btn) btn.hidden = true;
+    });
+    var isIOS = /iphone|ipad/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS && hint) hint.hidden = false; /* до прихода события — но его на iOS не будет */
+  }
+
   /* ---------- п.155: метрики в консоли при ?debug=perf — один раз после загрузки ---------- */
   if (PERF_DEBUG) {
     window.addEventListener('load', function () {
@@ -2646,6 +2721,8 @@
   else init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initNetBadge);
   else initNetBadge();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initInstallButton);
+  else initInstallButton();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', highlightNextRouteStep);
   else highlightNextRouteStep();
 

@@ -65,7 +65,8 @@
     } catch (e) {}
   }
   function saveLearn() {
-    try { localStorage.setItem(LEARN_STORE, JSON.stringify(learn)); } catch (e) {}
+    /* п.161: запись через общий помощник — квота/приватный режим с тостом */
+    window.__bioStoreSet(LEARN_STORE, JSON.stringify(learn));
   }
 
   /* ---------- волна 5: термины словаря по имени (п.91/102) ---------- */
@@ -182,7 +183,8 @@
     } catch (e) {}
   }
   function save() {
-    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {}
+    /* п.161: запись через общий помощник — квота/приватный режим с тостом */
+    window.__bioStoreSet(STORE, JSON.stringify(state));
     /* волна 2: навигация обновляет «X/15 уроков» по этому событию */
     try { document.dispatchEvent(new CustomEvent('biolab:course-progress')); } catch (e) {}
   }
@@ -1190,8 +1192,8 @@
     } catch (err) { /* битый JSON — начинаем с чистого хранилища */ }
   }
   function saveGloss() {
-    try { localStorage.setItem(GLOSS_STORE, JSON.stringify(gloss)); }
-    catch (err) { /* приватный режим — работаем без сохранения */ }
+    /* п.161: запись через общий помощник — квота/приватный режим с тостом */
+    window.__bioStoreSet(GLOSS_STORE, JSON.stringify(gloss));
   }
 
   function glossKey(g) { return norm(g.t) + '|' + norm(g.c); }

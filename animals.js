@@ -304,7 +304,8 @@
     return {};
   }
   function saveSeen(map) {
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify({ seen: map })); } catch (e) {}
+    /* п.161: запись через общий помощник — квота/приватный режим с тостом */
+    window.__bioStoreSet(SEEN_KEY, JSON.stringify({ seen: map }));
   }
 
   /* ---------- рендер ---------- */
