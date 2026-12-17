@@ -1,12 +1,12 @@
 /* БиоЛаб — service worker: офлайн-режим.
    Три кэша (п.169/170):
-   • biolab-v23      — оболочка сайта: precache при установке + навигация;
-   • biolab-glb-v23  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
-   • biolab-rt-v23   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
+   • biolab-v24      — оболочка сайта: precache при установке + навигация;
+   • biolab-glb-v24  — GLB-модели: строго «сначала кэш», кэшируются после первой загрузки;
+   • biolab-rt-v24   — прочие same-origin ресурсы: stale-while-revalidate, LRU ≤ 20 записей.
    Активация удаляет кэши прошлых версий и сообщает странице об обновлении (п.162).
    П.221: VERSION — единственная точка правды о версии; футер сайта читает её
    через fetch meta (app.js, initFooterVersion), поэтому бейдж не отстаёт от кэша. */
-var VERSION = 'v23';
+var VERSION = 'v24';
 var CACHE = 'biolab-' + VERSION;
 var GLB_CACHE = 'biolab-glb-' + VERSION;
 var RT_CACHE = 'biolab-rt-' + VERSION;
@@ -18,6 +18,7 @@ var CORE = [
   'index.html',
   'styles.css',
   'app.js',
+  'gamify.js',
   'engine.js',
   'models.js',
   'anatomy.js',

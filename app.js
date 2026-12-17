@@ -1226,10 +1226,17 @@
 
   /* ---------- выбор структуры ---------- */
   function onSelect(part, index) {
+    /* волна 15 (п.252): пасхалки считают клики по моделям, не мешая основному выбору */
+    if (window.BioGamify) window.BioGamify.onPartClick(state.modelId);
     /* п.78/81: во время теста клик по модели — ответ на вопрос, обычный выбор не делаем
        (иначе клики по телу отмечали бы структуры изученными) */
     if (quizFind.active && quizFind.phase === 'ask' && state.modelId === 'body') {
       handleQuizPick(part);
+      return;
+    }
+    /* волна 15 (п.246): мини-игра «угадай часть по описанию» съедает клик как ответ */
+    if (window.BioGamify && window.BioGamify.interceptPick(state.modelId, part)) {
+      renderChips();
       return;
     }
     if (part && part.learnable !== false) {
@@ -1245,8 +1252,14 @@
         saveProgress();
         updateProgressUI();
         var done = learnedCount();
-        if (done === TOTAL) showToast('Все ' + TOTAL + ' структур изучены — лаборатория пройдена полностью!', 'success');
+        if (done === TOTAL) {
+          showToast('Все ' + TOTAL + ' структур изучены — лаборатория пройдена полностью!', 'success');
+          /* волна 15 (п.248): экран-награда «Юный анатом» */
+          if (window.BioGamify) window.BioGamify.onLabComplete();
+        }
         else if (done % 10 === 0) showToast('Изучено ' + done + ' из ' + TOTAL + ' структур', 'success');
+        /* волна 15 (пп.238–242): XP, задания дня, стрик, достижения */
+        if (window.BioGamify) window.BioGamify.onStructure(state.modelId, part.id);
       }
       renderInfo(part);
       /* п.71: история последних просмотренных структур тела */
@@ -1796,6 +1809,8 @@
     /* п.117: отметка «пятёрка дня» */
     if (quiz.kind === 'daily') quizStore.daily = { date: todayISO(), score: quiz.score, total: quiz.asked };
     saveQuizStore();
+    /* волна 15 (пп.238–244): XP, задания дня, достижения, личные рекорды */
+    if (window.BioGamify) window.BioGamify.onQuiz(id, quiz.score, quiz.asked, pct);
     renderQuiz();
     /* п.114: конфетти за идеальный результат */
     if (pct === 100 && quiz.asked >= 5 && motionOk()) confetti();
@@ -2337,6 +2352,8 @@
 
     /* API для других разделов: открыть модель в лаборатории по id */
     window.__bioSetModel = setModel;
+    /* волна 15 (пп.246/247): подсветка конкретной части из мини-игры и квеста */
+    window.__bioSelectPart = selectPartById;
     /* п.186: общий свайп-закрыватель шторок (использует animals.js для модалки животного) */
     window.__bioSheetSwipe = bindSheetSwipe;
 

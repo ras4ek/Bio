@@ -770,6 +770,8 @@
     if (state.lessons[ls.id]) return false;
     state.lessons[ls.id] = true;
     save();
+    /* волна 15 (пп.238–242): XP за урок, задания дня, стрик, достижения */
+    if (window.BioGamify) window.BioGamify.onLesson(ls.id);
     renderDashboard();
     renderLevels();
     renderAchievements();
@@ -913,6 +915,8 @@
           };
         }
         save();
+        /* волна 15 (пп.238/244): XP за тест ступени и личный рекорд */
+        if (window.BioGamify) window.BioGamify.onTest('level-' + lv.id, 'Ступень ' + lv.num + ' — тест', score, total, passed);
         renderAll();
 
         var nextLv = LEVELS[levelIndex(lv) + 1];
@@ -1592,7 +1596,7 @@
     el.addEventListener('click', function (e) {
       if (e.target.closest('#fcCard')) { fc.flipped = !fc.flipped; paint(); return; }
       if (e.target.closest('#fcAgain')) { closeModal(); setTimeout(openFlashcards, 160); return; }
-      if (e.target.closest('#fcYes')) { fc.known++; advance(); return; }
+      if (e.target.closest('#fcYes')) { fc.known++; if (window.BioGamify) window.BioGamify.onTerm(); advance(); return; }
       if (e.target.closest('#fcNo')) { fc.unknown++; advance(); return; }
     });
     paint();

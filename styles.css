@@ -3132,3 +3132,354 @@ a, button, input, select, textarea, [role='button'] {
   padding: 10px 16px; text-align: center;
   background: #b45309; color: #fff; font-size: var(--fs-14); font-weight: 600;
 }
+
+/* ================= ВОЛНА 15: ГЕЙМИФИКАЦИЯ (пп. 237–252) =================
+   Все стили — на общих переменных: тёмная тема и high-contrast подхватываются
+   сами. Эффекты уважают prefers-reduced-motion (волна 11). */
+
+/* --- п.242: бейдж стрика в шапке (только десктоп) --- */
+.streak-pill {
+  display: none;
+  align-items: center; gap: 4px;
+  padding: 0 10px; height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(var(--surface-rgb), .8);
+  font-size: var(--fs-12); font-weight: 800; color: var(--text-2);
+  cursor: default;
+}
+.streak-pill .ico-svg { width: 15px; height: 15px; }
+@media (min-width: 901px) { .streak-pill { display: inline-flex; } }
+
+/* --- п.237: отметки достижений под картой «путь биолога» --- */
+.map-ach {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  margin-top: 12px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: rgba(var(--surface-rgb), .6);
+}
+.map-ach-label { font-size: var(--fs-12); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+.map-ach-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); opacity: .55; }
+.map-ach-dot .ico-svg { width: 16px; height: 16px; }
+.map-ach-dot.is-got { opacity: 1; background: var(--accent-tint); border-color: transparent; box-shadow: 0 0 10px rgba(122, 165, 248, .35); }
+
+/* --- п.250: сетка профиля --- */
+.profile-host { max-width: 980px; margin: 0 auto; }
+.ga-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ga-card {
+  position: relative;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--card-grad); box-shadow: var(--shadow-sm, 0 6px 22px rgba(42, 54, 72, .07));
+  padding: 18px 20px;
+}
+.ga-card-wide { grid-column: 1 / -1; }
+.ga-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: var(--fs-14); }
+.ga-card-head b { font-size: 15px; }
+.ga-card-head span { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }
+.ga-card-head .ico-svg { width: 18px; height: 18px; flex: none; }
+
+.ga-card-user { display: flex; gap: 16px; align-items: flex-start; }
+.ga-avatar-big {
+  width: 72px; height: 72px; flex: none; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-tint); border: 1px solid var(--line);
+}
+.ga-user-main { min-width: 0; flex: 1; }
+.ga-label { display: block; font-size: var(--fs-12); color: var(--muted); margin-bottom: 4px; }
+.ga-name {
+  width: 100%; max-width: 260px;
+  padding: 8px 12px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: rgba(var(--surface-rgb), .9);
+  color: var(--text); font: inherit; font-weight: 600;
+}
+.ga-name:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.ga-avatars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ga-avatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); background: rgba(var(--surface-rgb), .7);
+  cursor: pointer; transition: transform var(--t-fast), border-color var(--t-fast);
+}
+.ga-avatar:hover { transform: scale(1.08); }
+.ga-avatar.is-on { border-color: var(--mint); background: var(--accent-tint); box-shadow: 0 0 8px rgba(122, 165, 248, .4); }
+
+/* --- п.239: уровень и XP-бар --- */
+.ga-level { margin: 4px 0 12px; }
+.ga-level-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.ga-level-top b { font-size: 17px; }
+.ga-level-top span { font-size: var(--fs-12); color: var(--muted); text-align: right; }
+.ga-xpbar { height: 10px; border-radius: 999px; background: rgba(var(--ink-rgb), .08); overflow: hidden; }
+.ga-xpbar i { display: block; height: 100%; width: var(--p, 0%); border-radius: 999px; background: var(--grad); transition: width var(--t-slow); }
+
+.ga-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ga-stat { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; text-align: center; }
+.ga-stat b { display: block; font-size: 16px; }
+.ga-stat span { font-size: var(--fs-12); color: var(--muted); }
+
+/* --- п.240: задания дня --- */
+.ga-daily { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.ga-task {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 8px 10px; font-size: var(--fs-14);
+}
+.ga-task small { margin-left: auto; color: var(--muted); font-size: var(--fs-12); }
+.ga-task-mark { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1.6px solid rgba(var(--ink-rgb), .3); display: grid; place-items: center; }
+.ga-task-mark .ico-svg { width: 13px; height: 13px; }
+.ga-task.is-done { border-color: transparent; background: rgba(124, 242, 155, .14); }
+.ga-task.is-done .ga-task-mark { border-color: transparent; background: #7cf29b; color: #173b23; }
+.ga-daily-bonus { display: inline-block; font-size: var(--fs-12); font-weight: 700; color: var(--muted); }
+.ga-daily-bonus.is-done { color: var(--accent-deep); }
+
+/* --- п.238: значки-достижения --- */
+.ga-ach-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ga-ach {
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 10px; display: grid; gap: 3px; justify-items: start;
+}
+.ga-ach b { font-size: var(--fs-14); }
+.ga-ach span { font-size: var(--fs-12); color: var(--muted); }
+.ga-ach-ico { width: 26px; height: 26px; }
+.ga-ach-ico .ico-svg { width: 22px; height: 22px; }
+.ga-ach.is-got { background: var(--accent-tint); border-color: transparent; }
+
+/* --- п.244: рекорды --- */
+.ga-records { width: 100%; border-collapse: collapse; font-size: var(--fs-14); }
+.ga-records th { text-align: left; font-size: var(--fs-12); color: var(--muted); font-weight: 700; padding: 4px 8px; }
+.ga-records td { padding: 6px 8px; border-top: 1px solid var(--line); }
+.ga-empty { font-size: var(--fs-14); color: var(--muted); margin: 0; }
+
+/* --- кнопки/настройки профиля --- */
+.ga-actions { display: grid; gap: 8px; justify-items: start; }
+.ga-actions .btn .ico-svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
+.ga-actions .btn small { color: var(--muted); font-weight: 700; margin-left: 4px; }
+.ga-toggle { display: flex; align-items: center; gap: 8px; font-size: var(--fs-14); cursor: pointer; }
+.ga-toggle input { accent-color: var(--mint); width: 16px; height: 16px; }
+
+/* --- модальные оболочки волны 15 --- */
+.ga-modal-head { padding: 4px 8px 12px; }
+.albumModal-card, .questModal-card { max-width: 860px; max-height: 84vh; }
+.modal-body { overflow: auto; max-height: 70vh; }
+
+/* --- п.241: альбом структур --- */
+.album-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.album-chip {
+  padding: 5px 12px; border-radius: 999px; font-size: var(--fs-12); font-weight: 700;
+  border: 1px solid var(--line); background: rgba(var(--surface-rgb), .7); color: var(--text-2); cursor: pointer;
+}
+.album-chip.is-on { background: var(--accent-tint); border-color: transparent; color: var(--accent-deep); }
+.album-count { font-size: var(--fs-12); color: var(--muted); margin: 6px 0 12px; }
+.album-group { margin-bottom: 14px; }
+.album-group-name { display: block; font-size: var(--fs-12); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.album-card {
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 10px; display: grid; gap: 2px;
+}
+.album-card b { font-size: var(--fs-14); }
+.album-card > span { font-size: var(--fs-12); color: var(--muted); }
+.album-ico .ico-svg { width: 20px; height: 20px; stroke: var(--c, var(--mint)); }
+.album-card.is-studied { background: color-mix(in srgb, var(--accent-tint) 55%, transparent); border-color: transparent; }
+.album-card.is-silhouette { opacity: .55; filter: grayscale(.7); }
+.album-card.is-silhouette .album-ico .ico-svg { opacity: .4; }
+
+/* --- п.247: квест кровообращения --- */
+.quest-lead, .gc-lead { font-size: var(--fs-14); color: var(--text-2); margin: 0 0 12px; }
+.quest-line { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; min-height: 20px; }
+.quest-step {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 7px 10px; font-size: var(--fs-14);
+}
+.quest-step.is-done { background: rgba(124, 242, 155, .12); border-color: transparent; }
+.quest-num { width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--accent-tint); color: var(--accent-deep); font-size: var(--fs-12); font-weight: 800; display: grid; place-items: center; }
+.quest-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.quest-chip {
+  padding: 7px 14px; border-radius: 999px; font-size: var(--fs-14); font-weight: 600;
+  border: 1px solid var(--line); background: rgba(var(--surface-rgb), .85); color: var(--text); cursor: pointer;
+  transition: transform var(--t-fast);
+}
+.quest-chip:hover { transform: translateY(-1px); }
+.quest-chip.is-wrong { animation: gcShake .3s; border-color: rgba(224, 54, 95, .6); }
+.quest-hint, .quest-ok { font-size: var(--fs-14); color: var(--muted); margin: 8px 0 0; }
+.quest-ok { color: var(--accent-deep); font-weight: 600; }
+
+/* --- п.243: «Большая проверка» --- */
+.exam-games { max-width: 1220px; margin: 18px auto 0; padding: 0 20px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; }
+.game-card {
+  position: relative;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--card-grad); box-shadow: var(--shadow-sm, 0 6px 22px rgba(42, 54, 72, .07));
+  padding: 20px 22px;
+}
+.gc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.gc-head b { font-size: 16px; }
+.gc-head .ico-svg { width: 18px; height: 18px; flex: none; }
+.gc-meta, .gc-head > span:last-of-type { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }
+.gc-lives { display: inline-flex; gap: 3px; margin-left: 8px; }
+.gc-life { color: #e0365f; font-size: 14px; }
+.gc-life.is-lost { opacity: .22; }
+.gc-timer { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.gc-timer i { flex: 1; height: 6px; border-radius: 999px; background: rgba(var(--ink-rgb), .08); position: relative; overflow: hidden; }
+.gc-timer i::after { content: ''; position: absolute; inset: 0; width: var(--p, 100%); background: var(--grad); border-radius: 999px; transition: width .3s linear; }
+.gc-timer span { font-size: var(--fs-12); color: var(--muted); min-width: 34px; text-align: right; }
+.gc-q { font-size: 17px; font-weight: 700; margin: 0 0 12px; }
+.gc-opts { display: grid; gap: 8px; margin-bottom: 10px; }
+.gc-opt {
+  text-align: left; padding: 10px 14px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: rgba(var(--surface-rgb), .85);
+  color: var(--text); font: inherit; font-size: var(--fs-14); cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.gc-opt:hover:not(:disabled) { border-color: var(--cyan); }
+.gc-opt.is-ok { background: rgba(124, 242, 155, .18); border-color: transparent; font-weight: 700; }
+.gc-opt.is-bad { background: rgba(224, 54, 95, .12); border-color: rgba(224, 54, 95, .4); }
+.gc-fb { font-size: var(--fs-14); border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 10px; }
+.gc-fb.is-ok { background: rgba(124, 242, 155, .14); }
+.gc-fb.is-bad { background: rgba(224, 54, 95, .1); }
+.gc-final { display: grid; justify-items: center; gap: 2px; padding: 10px 0; }
+.gc-final b { font-size: 44px; line-height: 1; }
+.gc-final span { font-size: var(--fs-14); color: var(--muted); }
+.gc-final i { font-style: normal; font-size: var(--fs-14); color: var(--text-2); }
+.gc-record { font-size: var(--fs-14); color: var(--muted); margin: 6px 0 10px; }
+.gc-record.is-new { color: var(--accent-deep); font-weight: 700; }
+.gc-actions { display: flex; gap: 8px; }
+
+/* --- п.245: загадки --- */
+.riddle-list { display: grid; gap: 12px; }
+.riddle-card { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; }
+.riddle-q { font-size: var(--fs-14); font-weight: 600; margin: 0 0 8px; }
+.riddle-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.riddle-opt {
+  padding: 6px 12px; border-radius: 999px; font-size: var(--fs-12); font-weight: 600;
+  border: 1px solid var(--line); background: rgba(var(--surface-rgb), .85); color: var(--text); cursor: pointer;
+}
+.riddle-opt:disabled { cursor: default; }
+.riddle-opt.is-ok { background: rgba(124, 242, 155, .2); border-color: transparent; }
+.riddle-opt.is-bad { background: rgba(224, 54, 95, .12); border-color: rgba(224, 54, 95, .4); }
+.riddle-explain { font-size: var(--fs-12); color: var(--text-2); margin: 8px 0 0; }
+.riddle-explain.is-bad { color: var(--danger-deep); }
+.riddle-solved { font-size: var(--fs-12); color: var(--muted); }
+
+/* --- п.246: мини-игра «угадай часть по описанию» --- */
+.guess-panel {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+  width: min(520px, calc(100vw - 24px));
+  z-index: 80;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--card-grad); box-shadow: var(--shadow-lg, 0 18px 50px rgba(42, 54, 72, .22));
+  padding: 14px 16px;
+}
+.guess-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.guess-head b { font-size: var(--fs-14); }
+.guess-close { border: none; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: var(--r-sm); }
+.guess-close:hover { background: rgba(var(--ink-rgb), .06); }
+.guess-step { font-size: var(--fs-12); color: var(--muted); margin-bottom: 6px; }
+.guess-desc { font-size: var(--fs-14); font-weight: 600; margin: 0 0 6px; }
+.guess-hint { font-size: var(--fs-12); color: var(--muted); margin: 0 0 6px; }
+.guess-fb { font-size: var(--fs-14); margin: 6px 0 0; }
+.guess-fb.is-ok { color: var(--accent-deep); font-weight: 600; }
+.guess-fb.is-bad { color: var(--danger-deep); font-weight: 600; }
+.guess-result { display: grid; gap: 6px; justify-items: start; }
+.guess-result b { font-size: 20px; }
+.guess-result p { font-size: var(--fs-14); color: var(--text-2); margin: 0; }
+
+/* --- п.249: анимация «уровень вверх» --- */
+.levelup-fx {
+  position: fixed; inset: 0; z-index: 130;
+  display: grid; place-items: center;
+  pointer-events: none;
+  animation: levelupFade 1.8s ease forwards;
+}
+.levelup-card {
+  position: relative;
+  display: grid; justify-items: center; gap: 4px;
+  padding: 26px 42px; border-radius: var(--r-xl);
+  background: var(--card-grad); border: 1px solid var(--line);
+  box-shadow: 0 20px 60px rgba(42, 54, 72, .25);
+  animation: levelupPop 1.8s ease forwards;
+}
+.levelup-card b { font-size: 30px; }
+.levelup-card span { font-size: var(--fs-14); color: var(--muted); }
+.levelup-ring {
+  position: absolute; inset: -14px; border-radius: 50%;
+  border: 2px solid var(--cyan); opacity: 0;
+  animation: levelupRing 1.6s ease-out forwards;
+}
+@keyframes levelupFade { 0% { opacity: 0; } 12% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes levelupPop { 0% { transform: scale(.86); } 16% { transform: scale(1); } 82% { transform: scale(1); } 100% { transform: scale(1.02); } }
+@keyframes levelupRing { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes gcShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+/* --- п.248: награда «Юный анатом» --- */
+.reward-overlay { position: fixed; inset: 0; z-index: 130; display: grid; place-items: center; opacity: 0; transition: opacity var(--t); }
+.reward-overlay.is-open { opacity: 1; }
+.reward-backdrop { position: absolute; inset: 0; background: rgba(24, 34, 54, .55); }
+.reward-card {
+  position: relative;
+  width: min(680px, calc(100vw - 32px));
+  display: grid; gap: 12px; justify-items: center;
+  padding: 22px;
+}
+.reward-cert {
+  width: 100%;
+  border: 3px solid var(--mint); border-radius: var(--r-md);
+  outline: 1px solid var(--cyan); outline-offset: -10px;
+  background: linear-gradient(180deg, #fdfeff, #f2f6ff);
+  color: #24304e;
+  display: grid; gap: 6px; justify-items: center; text-align: center;
+  padding: 34px 26px;
+  position: relative; overflow: hidden;
+}
+.reward-lab { font-size: var(--fs-12); letter-spacing: .14em; text-transform: uppercase; color: #5b6da8; }
+.reward-title { font-size: 40px; letter-spacing: .08em; }
+.reward-name { font-size: 22px; font-weight: 700; color: #b23a55; }
+.reward-body { font-size: var(--fs-14); color: #3a4466; margin: 0; max-width: 46ch; }
+.reward-date { font-size: var(--fs-12); color: #7a86ab; }
+.reward-actions { display: flex; gap: 8px; }
+.reward-card .gc-confetti { border-radius: var(--r-md); }
+
+/* --- п.251: снежинки (декабрь, отключаемо в профиле) --- */
+.season-layer { position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+.season-layer i {
+  position: absolute; top: -4%;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(160, 190, 255, .95), rgba(160, 190, 255, 0));
+  animation: seasonFall linear infinite;
+}
+@keyframes seasonFall {
+  0% { transform: translate(0, -6vh) rotate(0deg); }
+  100% { transform: translate(-6vw, 106vh) rotate(220deg); }
+}
+.welcome-season { font-size: var(--fs-14); color: var(--accent-deep); font-weight: 600; margin: 2px 0 0; }
+
+/* --- конфетти (п.248/252): те же лёгкие частицы, что п.114 --- */
+.gc-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.gc-confetti i {
+  position: absolute; top: -12px; width: 7px; height: 12px; border-radius: 2px;
+  animation: gcFall ease-in forwards;
+}
+@keyframes gcFall {
+  0% { transform: translate(0, -14px) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--cx, 0), 320px) rotate(var(--rot, 300deg)); opacity: .1; }
+}
+
+/* --- доступность и адаптив --- */
+@media (max-width: 900px) {
+  .ga-grid { grid-template-columns: 1fr; }
+  .exam-games { grid-template-columns: 1fr; }
+  .ga-ach-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ga-stats { grid-template-columns: repeat(3, 1fr); }
+  .album-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+@media (max-width: 480px) {
+  .ga-ach-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ga-card { padding: 14px; }
+  .ga-card-user { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-layer { display: none; }
+  .gc-confetti i { animation: none; opacity: 0; }
+  .levelup-fx, .levelup-card, .levelup-ring, .quest-chip.is-wrong { animation: none; }
+  .ga-xpbar i, .gc-timer i::after { transition: none; }
+}

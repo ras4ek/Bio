@@ -199,6 +199,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <a href="#excursions">Экскурсии</a>
       <a href="#animals">Животные<span class="nav-new">новое</span></a>
       <a href="#exam">Проверь себя</a>
+      <a href="#profile">Профиль</a>
       <a href="#glossary">Словарь</a>
       <a href="#facts">Факты</a>
       <a href="#howto">Как учиться</a>
@@ -644,6 +645,22 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
           </div>
         </div>
       </div>
+      <!-- волна 15, пп. 243/245: «Большая проверка» и загадки — игры раздела «Проверь себя» -->
+      <div class="exam-games">
+        <div class="game-card" id="bigCheckCard"></div>
+        <div class="game-card game-card-wide" id="riddlesCard"></div>
+      </div>
+    </section>
+
+    <!-- PROFILE: волна 15, пп. 238–250 — профиль, XP, задания дня, достижения, рекорды -->
+    <section class="section profile-section" id="profile">
+      <div class="section-head">
+        <nav class="crumbs" aria-label="Хлебные крошки"><a href="#top">Главная</a><span class="crumb-sep">/</span><span aria-current="page">Профиль</span></nav>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Твой прогресс</div>
+        <h2>Профиль <span class="grad-text">биолога</span></h2>
+        <p>Уровень, задания дня, достижения и рекорды — всё в одном месте. Прогресс хранится только на твоём устройстве, имя можно не указывать.</p>
+      </div>
+      <div class="profile-host" id="profileHost"></div>
     </section>
 
     <!-- GLOSSARY -->
@@ -776,6 +793,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
     <section class="footer-whats-new" id="whats-new" aria-labelledby="whatsNewTitle">
       <h3 id="whatsNewTitle">Что нового</h3>
       <ul class="whats-new-list">
+        <li><b>Волна 15 · декабрь 2026</b> — геймификация: профиль с уровнем, XP и аватаром, задания дня, стрик дней, 12 значков-достижений, альбом структур, «Большая проверка», загадки, квест кровообращения, грамота «Юный анатом» и сезонные сюрпризы.</li>
         <li><b>Волна 14 · декабрь 2026</b> — полировка: редактура текстов, версия в футере, «Что нового», OG-превью ссылок, дружелюбные ошибки загрузки, README и чек-лист проверок.</li>
         <li><b>Волна 13 · декабрь 2026</b> — контент: новые уроки, разделы «Генетика», «Экология» и «Эволюция», модели лёгких и почки, цикл вируса, словарь до 155 терминов, календарь научных дат.</li>
         <li><b>Волна 12 · декабрь 2026</b> — мобильный UX: свайпы вкладок и шторок, нижняя панель, аудит ширины от 360px, вибрация при ошибках, возврат скролла.</li>
@@ -903,6 +921,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
       <a class="mm-link" href="#animals">Животные<span class="nav-new">новое</span></a>
       <a class="mm-link" href="#quiz">Быстрая проверка</a>
       <a class="mm-link" href="#exam">Проверь себя</a>
+      <a class="mm-link" href="#profile">Профиль</a>
       <a class="mm-link" href="#glossary">Словарь</a>
       <a class="mm-link" href="#facts">Факты</a>
       <a class="mm-link" href="#howto">Как учиться</a>
@@ -967,6 +986,7 @@ a{color:inherit;text-decoration:none}button{font-family:inherit}
   <script src="quizbank.js"></script>
   <script src="facts13.js"></script>
   <script src="app.js"></script>
+  <script src="gamify.js"></script>
   <script src="learn.js"></script>
   <script src="human.js"></script>
   <script src="excursions.js"></script>
