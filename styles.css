@@ -2392,3 +2392,114 @@ mark {
   }
   .ls-term, .term-chip { border-bottom: 0; }
 }
+
+  /* ============================================================
+     Волна 6 — тесты (пп. 103–120): настройки, режимы, темы,
+     таймер, жизни, стрик, 50/50, SVG-схемы, открытые вопросы,
+     разбор ошибок, график, слабые темы, конфетти
+     ============================================================ */
+  .quiz-intro { display: flex; flex-direction: column; gap: 16px; animation: fadeUp .35s ease; }
+  .quiz-settings { display: flex; gap: 8px; flex-wrap: wrap; }
+  .quiz-set-chip {
+    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
+    background: rgba(var(--surface-rgb), .6); color: var(--muted);
+    font: inherit; font-size: var(--fs-12); font-weight: 700; cursor: pointer;
+    transition: color var(--t) var(--ease), border-color var(--t) var(--ease), background var(--t) var(--ease);
+  }
+  .quiz-set-chip.is-on { color: var(--accent-deep); border-color: rgba(122, 165, 248, .45); background: rgba(122, 165, 248, .09); }
+  .quiz-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .quiz-mode {
+    display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 13px 16px;
+    border-radius: var(--r-md); border: 1.5px solid var(--line); background: rgba(var(--surface-rgb), .5);
+    font: inherit; cursor: pointer; transition: border-color var(--t) var(--ease), background var(--t) var(--ease), transform var(--t-fast) var(--ease);
+  }
+  .quiz-mode:hover { transform: translateY(-1px); }
+  .quiz-mode b { font-size: var(--fs-14); color: var(--ink); }
+  .quiz-mode span { font-size: var(--fs-12); color: var(--muted); }
+  .quiz-mode.is-on { border-color: rgba(122, 165, 248, .6); background: rgba(122, 165, 248, .08); box-shadow: 0 0 0 3px rgba(122, 165, 248, .12); }
+  .topic-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .quiz-meta { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
+  .quiz-best.is-record { color: var(--accent-deep); border-color: rgba(251, 191, 36, .55); background: rgba(251, 191, 36, .12); }
+  .quiz-chart-wrap { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: rgba(var(--surface-rgb), .4); }
+  .quiz-chart { width: 100%; max-width: 300px; height: auto; }
+  .quiz-chart-cap { font-size: var(--fs-12); color: var(--muted); }
+  .quiz-start { display: flex; }
+  .quiz-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .quiz-extra { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 13px 16px; border-radius: var(--r-md); border: 1px solid var(--line); background: rgba(var(--surface-rgb), .5); }
+  .quiz-extra b { font-size: var(--fs-14); color: var(--ink); }
+  .quiz-extra span { font-size: var(--fs-12); color: var(--muted); flex: 1; }
+
+  /* шапка вопроса: таймер, стрик, жизни, звук */
+  .quiz-tools { display: inline-flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+  .quiz-timer { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text-2); padding: 4px 10px; border-radius: 999px; background: rgba(var(--ink-rgb), .05); border: 1px solid var(--line); }
+  .quiz-streak {
+    font-weight: 800; font-size: var(--fs-12); color: var(--accent-deep);
+    padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .12);
+  }
+  .quiz-streak.is-pop { animation: streakPop .35s var(--ease); }
+  @keyframes streakPop { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  .quiz-hearts { display: inline-flex; gap: 3px; }
+  .quiz-hearts .heart { color: var(--pink); font-size: 15px; line-height: 1; transition: opacity var(--t) var(--ease), transform var(--t) var(--ease); }
+  .quiz-hearts .heart.is-lost { opacity: .22; transform: scale(.85); }
+  .quiz-snd {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(var(--surface-rgb), .6); color: var(--muted); font-size: 14px; line-height: 1;
+    cursor: pointer; opacity: .55; transition: opacity var(--t) var(--ease), color var(--t) var(--ease), border-color var(--t) var(--ease);
+  }
+  .quiz-snd.is-on { opacity: 1; color: var(--accent-deep); border-color: rgba(122, 165, 248, .5); background: rgba(122, 165, 248, .1); }
+  .quiz-tools-row { display: flex; gap: 8px; margin-top: 13px; flex-wrap: wrap; }
+
+  /* SVG-схемы в вопросах (п.118) */
+  .qsvg { display: block; width: 100%; max-width: 360px; margin: -6px 0 16px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: rgba(var(--surface-rgb), .45); }
+
+  /* открытые вопросы (п.119) */
+  .quiz-open textarea {
+    width: 100%; resize: vertical; min-height: 64px; padding: 11px 13px; margin-bottom: 10px;
+    border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: rgba(var(--surface-rgb), .7);
+    color: var(--text); font: inherit; font-size: var(--fs-14); line-height: var(--lh-base);
+  }
+  .quiz-open textarea:focus-visible { outline: 2px solid rgba(122, 165, 248, .55); outline-offset: 1px; border-color: rgba(122, 165, 248, .6); }
+  .quiz-open-sample { padding: 10px 13px; border-radius: var(--r-sm); border: 1px solid var(--line); background: rgba(var(--ink-rgb), .032); font-size: var(--fs-14); color: var(--text-2); margin-bottom: 8px; }
+  .quiz-open-sample b { display: block; font-size: var(--fs-12); color: var(--muted); margin-bottom: 2px; }
+  .quiz-open-sample.is-sample { border-color: rgba(122, 165, 248, .35); background: rgba(122, 165, 248, .07); }
+  .quiz-self { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; font-size: var(--fs-13); color: var(--text-2); }
+
+  /* ссылка на урок (п.106) */
+  .quiz-lesson {
+    display: inline-block; margin-top: 9px; padding: 0; border: none; background: none;
+    font: inherit; font-size: var(--fs-13); font-weight: 700; color: var(--accent-deep-2);
+    cursor: pointer; text-decoration: underline; text-decoration-color: rgba(122, 165, 248, .5); text-underline-offset: 3px;
+  }
+
+  /* разбор ошибок (п.107) и слабые темы (п.120) */
+  .quiz-review, .quiz-weak { margin-top: 22px; padding: 16px 18px; text-align: left; border-radius: var(--r-md); border: 1px solid var(--line); background: rgba(var(--surface-rgb), .4); animation: fadeUp .35s ease; }
+  .quiz-review > b, .quiz-weak > b { display: block; margin-bottom: 12px; font-size: var(--fs-14); color: var(--ink); }
+  .qr-item { display: flex; gap: 11px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .qr-num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(251, 113, 133, .12); color: var(--pink); font-size: var(--fs-12); font-weight: 800; display: grid; place-items: center; }
+  .qr-item b { display: block; margin-bottom: 5px; font-size: var(--fs-14); color: var(--ink); }
+  .qr-item .qsvg { margin: 8px 0; max-width: 300px; }
+  .qr-ok { display: block; font-size: var(--fs-13); font-weight: 700; color: var(--accent-deep); margin-bottom: 4px; }
+  .qr-explain { display: block; font-size: var(--fs-13); line-height: var(--lh-base); color: var(--text-2); }
+  .weak-row { display: grid; grid-template-columns: minmax(110px, 160px) 1fr auto; align-items: center; gap: 10px; padding: 6px 0; font-size: var(--fs-13); }
+  .weak-name { color: var(--text-2); font-weight: 600; }
+  .weak-bar { height: 7px; border-radius: 999px; background: rgba(var(--ink-rgb), .07); overflow: hidden; }
+  .weak-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #fb7185, #fbbf24); }
+  .weak-pct { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pink); }
+
+  /* конфетти (п.114) */
+  .quiz-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+  .quiz-confetti i {
+    position: absolute; top: -16px; width: 9px; height: 14px; border-radius: 2px; opacity: .92;
+    transform: translateX(0) rotate(0deg);
+    animation: confettiFall 1.4s var(--ease) forwards;
+  }
+  @keyframes confettiFall {
+    0% { top: -16px; opacity: .95; transform: translateX(0) rotate(0deg); }
+    100% { top: 106%; opacity: 0; transform: translateX(var(--cx, 0px)) rotate(var(--rot, 180deg)); }
+  }
+
+  @media (max-width: 640px) {
+    .quiz-modes, .quiz-extras { grid-template-columns: 1fr; }
+    .weak-row { grid-template-columns: 1fr auto; }
+    .weak-bar { grid-column: 1 / -1; order: 3; }
+  }

@@ -404,8 +404,9 @@
     return sndCtx;
   }
   var sndCtx = null;
-  function playTone(freq, dur, vol, delay) {
-    if (!labPrefs.sound) return;
+  function playTone(freq, dur, vol, delay, gate) {
+    if (gate === undefined) gate = labPrefs.sound;
+    if (!gate) return;
     var ac = audioCtx(); if (!ac) return;
     var t0 = ac.currentTime + (delay || 0);
     var o = ac.createOscillator(), g = ac.createGain();
@@ -1024,112 +1025,568 @@
   /* волна 2: факты доступны поиску по сайту */
   window.__bioFacts = FACTS;
 
-  /* ---------- тест ---------- */
-  var QUESTIONS = [
-    {
-      q: 'Какой органоид называют «энергостанцией» клетки?',
-      options: ['Митохондрия', 'Ядро', 'Аппарат Гольджи', 'Лизосома'], correct: 0,
-      explain: 'Митохондрии синтезируют АТФ — универсальный источник энергии клетки. Внутренняя мембрана образует кристы, где идёт клеточное дыхание.'
-    },
-    {
-      q: 'С каким основанием в ДНК всегда спаривается аденин?',
-      options: ['С гуанином', 'С тимином', 'С цитозином', 'С урацилом'], correct: 1,
-      explain: 'Правило комплементарности: аденин соединяется с тимином (две водородные связи), гуанин — с цитозином (три). Урацил встречается в РНК вместо тимина.'
-    },
-    {
-      q: 'Чего нет у бактериальной клетки в отличие от животной?',
-      options: ['Клеточной стенки', 'Рибосом', 'Оформленного ядра', 'Цитоплазмы'], correct: 2,
-      explain: 'Бактерии — прокариоты: их кольцевая ДНК лежит прямо в цитоплазме, в области нуклеоида, и не окружена ядерной мембраной.'
-    },
-    {
-      q: 'Какую функцию выполняет миелиновая оболочка?',
-      options: ['Синтезирует белки', 'Ускоряет проведение нервного импульса', 'Хранит ДНК', 'Переваривает старые органоиды'], correct: 1,
-      explain: 'Миелин — жировой изолятор. Импульс «перепрыгивает» между перехватами Ранвье (сальтаторное проведение), поэтому летит в разы быстрее.'
-    },
-    {
-      q: 'Что находится внутри головки бактериофага?',
-      options: ['Рибосомы', 'Митохондрии', 'Генетический материал (ДНК)', 'Хлорофилл'], correct: 2,
-      explain: 'В капсиде упакована ДНК. Фаг впрыскивает её в бактерию, а головка остаётся снаружи. Своих рибосом и органоидов у вируса нет.'
-    },
-    {
-      q: 'Где собираются рибосомы?',
-      options: ['В лизосоме', 'В ядрышке', 'В аппарате Гольджи', 'В митохондрии'], correct: 1,
-      explain: 'Ядрышко — плотное тельце внутри ядра, где синтезируются рибосомные РНК и собираются субъединицы рибосом.'
-    },
-    {
-      q: 'Аппарат Гольджи отвечает за…',
-      options: ['Упаковку и сортировку белков', 'Расщепление жиров', 'Синтез АТФ', 'Хранение наследственной информации'], correct: 0,
-      explain: 'Гольджи дорабатывает белки и липиды, упаковывает их в пузырьки и отправляет к нужным участкам клетки или наружу.'
-    }
-  ];
-  var quiz = { i: 0, score: 0, answered: false, picked: -1, done: false };
+  /* ---------- тест: тренировочный по всему курсу (волна 6, пп. 103–120) ---------- */
+  var BANK = window.BIO_QUESTIONS || [];
+  var OPEN_BANK = window.BIO_OPEN_QUESTIONS || [];
+  var TOPIC_NAMES = { 1: 'Клетка', 2: 'ДНК и РНК', 3: 'Микромир', 4: 'Организмы', 5: 'Генетика и эволюция' };
+  var LESSON_TITLES = {
+    'l1-1': 'Живое и неживое. Клеточная теория', 'l1-2': 'Животная клетка: устройство фабрики', 'l1-3': 'Растительная клетка: стенка, вакуоль, фотосинтез',
+    'l2-1': 'ДНК: инструкция жизни', 'l2-2': 'Гены и хромосомы', 'l2-3': 'От гена к белку: транскрипция и трансляция',
+    'l3-1': 'Бактерии — древнейшие жители Земли', 'l3-2': 'Вирусы и бактериофаги', 'l3-3': 'Иммунитет, вакцины и антибиотики',
+    'l4-1': 'Цветок: как растения размножаются', 'l4-2': 'Нейрон: электричество внутри нас', 'l4-3': 'От клетки к организму',
+    'l5-1': 'Законы Менделя', 'l5-2': 'Мутации и наследственность', 'l5-3': 'Эволюция и естественный отбор'
+  };
+  var QUIZ_KEY = 'biolab.quiz.v2';
+  var QUIZ_MAX_HISTORY = 10, QUIZ_MAX_MISTAKES = 30, QUIZ_LIVES = 3;
 
-  function bestLabel() {
-    if (!state.quizBest) return 'Лучший результат: пока нет';
-    return 'Лучший результат: ' + state.quizBest + ' из ' + QUESTIONS.length;
-  }
-  function renderQuiz() {
-    var host = $('quizCard');
-    if (quiz.done) {
-      var total = QUESTIONS.length, pct = Math.round(quiz.score / total * 100);
-      var title, text;
-      if (quiz.score === total) { title = 'Биолог-легенда!'; text = 'Идеальный результат — все вопросы закрыты. Попробуй пройти тест ещё раз без подглядываний или помоги другу разобраться в 3D-лаборатории.'; }
-      else if (quiz.score >= 5) { title = 'Отличный результат!'; text = 'Ты уверенно разбираешься в теме. Загляни в 3D-лабораторию, чтобы закрыть оставшиеся пробелы.'; }
-      else if (quiz.score >= 3) { title = 'Крепкая база'; text = 'Основное ты усвоил. Пройдись по моделям ещё раз — и следующий результат будет выше.'; }
-      else { title = 'Начало положено'; text = 'Не беда! Открой 3D-лабораторию, изучи структуры и возвращайся за реваншем.'; }
-      host.innerHTML =
-        '<div class="quiz-result">' +
-        '<div class="score-ring" style="--score:' + pct + '"><div class="score-num">' + quiz.score + '/' + total + '<small>правильных</small></div></div>' +
-        '<h3>' + title + '</h3><p>' + esc(text) + '</p>' +
-        '<div class="result-actions">' +
-        '<button type="button" class="btn btn-primary btn-small" id="quizRetry">Пройти ещё раз</button>' +
-        '<a class="btn btn-ghost btn-small" href="#lab">В 3D-лабораторию</a>' +
-        '</div>' +
-        '<div class="quiz-top" style="justify-content:center;margin:18px 0 0"><span class="quiz-best">' + esc(bestLabel()) + '</span></div>' +
-        '</div>';
-      return;
-    }
-    var q = QUESTIONS[quiz.i], totalQ = QUESTIONS.length;
-    var barPct = (quiz.i + (quiz.answered ? 1 : 0)) / totalQ * 100;
-    var opts = q.options.map(function (opt, idx) {
-      var cls = 'quiz-opt';
-      if (quiz.answered) {
-        if (idx === q.correct) cls += ' is-correct';
-        else if (idx === quiz.picked) cls += ' is-wrong';
-        else cls += ' is-dim';
+  /* хранилище тестов: настройки, рекорды, история, ошибки, точность по темам, «пятёрка дня» */
+  var quizStore = {
+    settings: { timer: true, sound: false },
+    records: {},   /* testId -> лучший % */
+    history: {},   /* testId -> последние % */
+    mistakes: [],  /* снимки неправильно отвеченных вопросов */
+    topicStats: {},/* m -> { ok, n } */
+    daily: null    /* { date, score, total } */
+  };
+  function loadQuizStore() {
+    try {
+      var d = JSON.parse(localStorage.getItem(QUIZ_KEY) || 'null');
+      if (!d || typeof d !== 'object') return;
+      if (d.settings && typeof d.settings === 'object') {
+        quizStore.settings.timer = d.settings.timer !== false;
+        quizStore.settings.sound = !!d.settings.sound;
       }
-      return '<button type="button" class="' + cls + '" data-index="' + idx + '"' + (quiz.answered ? ' disabled' : '') + '>' +
-        '<span class="opt-key">' + LETTERS[idx] + '</span><span>' + esc(opt) + '</span></button>';
-    }).join('');
-    var ok = quiz.answered && quiz.picked === q.correct;
-    host.innerHTML =
-      '<div class="quiz-top"><span class="quiz-step">Вопрос ' + (quiz.i + 1) + ' из ' + totalQ + '</span><span class="quiz-best">' + esc(bestLabel()) + '</span></div>' +
-      '<div class="quiz-bar"><i style="width:' + barPct + '%"></i></div>' +
-      '<h3 class="quiz-q">' + esc(q.q) + '</h3>' +
-      '<div class="quiz-options">' + opts + '</div>' +
-      (quiz.answered ?
-        '<div class="quiz-explain ' + (ok ? 'is-ok' : 'is-bad') + '"><div><b>' + (ok ? 'Верно!' : 'Не совсем. Правильный ответ: ' + esc(q.options[q.correct])) + '</b>' + esc(q.explain) + '</div></div>' +
-        '<div class="quiz-actions"><button type="button" class="btn btn-primary btn-small" id="quizNext">' + (quiz.i === totalQ - 1 ? 'Показать результат' : 'Следующий вопрос →') + '</button></div>'
-        : '');
+      if (d.records && typeof d.records === 'object') quizStore.records = d.records;
+      if (d.history && typeof d.history === 'object') quizStore.history = d.history;
+      if (Array.isArray(d.mistakes)) quizStore.mistakes = d.mistakes;
+      if (d.topicStats && typeof d.topicStats === 'object') quizStore.topicStats = d.topicStats;
+      if (d.daily && typeof d.daily === 'object') quizStore.daily = d.daily;
+    } catch (e) {}
+  }
+  function saveQuizStore() {
+    try { localStorage.setItem(QUIZ_KEY, JSON.stringify(quizStore)); } catch (e) {}
+  }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function shuffleQ(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+  function motionOk() {
+    return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /* п.117: «пятёрка дня» — seed от даты, поэтому у всех в этот день одни и те же 5 вопросов */
+  function dateSeed(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function dailyIndexes() {
+    var rnd = mulberry32(dateSeed('biolab-' + todayISO())), idx = [];
+    for (var i = 0; i < BANK.length; i++) idx.push(i);
+    for (var j = idx.length - 1; j > 0; j--) {
+      var k = Math.floor(rnd() * (j + 1)), t = idx[j]; idx[j] = idx[k]; idx[k] = t;
+    }
+    return idx.slice(0, Math.min(5, BANK.length));
+  }
+
+  function buildRun(kind, topic) {
+    if (kind === 'daily') return dailyIndexes().map(function (i) { return BANK[i]; });
+    if (kind === 'mistakes') return quizStore.mistakes.slice();
+    var pool = BANK.filter(function (q) { return !topic || q.m === topic; });
+    var open = OPEN_BANK.filter(function (q) { return !topic || q.m === topic; });
+    return shuffleQ(pool.slice()).concat(shuffleQ(open.slice()));
+  }
+  function quizTestId() {
+    if (quiz.kind === 'daily') return 'daily';
+    if (quiz.kind === 'mistakes') return 'mistakes';
+    return quiz.topic ? 'topic-' + quiz.topic : 'full';
+  }
+  function testTitle(kind) {
+    if (kind === 'daily') return 'Пятёрка дня';
+    if (kind === 'mistakes') return 'Тренировка ошибок';
+    return quiz.topic ? 'Тест: ' + (TOPIC_NAMES[quiz.topic] || 'тема') : 'Тест по всему курсу';
+  }
+
+  var quiz = {
+    screen: 'intro', kind: 'full', topic: 0, livesMode: false,
+    run: [], i: 0, score: 0, asked: 0, picked: -1, answered: false, lastOk: false,
+    selfState: 'input', openText: '',
+    streak: 0, lives: 0, hidden: [], fiftyUsed: false,
+    wrong: [], topicAcc: {},
+    elapsed: 0, startAt: 0, timerInt: null,
+    pct: 0, newRecord: false, doneReason: ''
+  };
+
+  function startQuiz(kind) {
+    var run = buildRun(kind, kind === 'full' ? quiz.topic : 0);
+    if (!run.length) { showToast('Вопросы не загрузились — обнови страницу.', 'error'); return; }
+    stopQuizTimer();
+    quiz.screen = 'run'; quiz.kind = kind; quiz.run = run;
+    quiz.i = 0; quiz.score = 0; quiz.asked = 0; quiz.picked = -1; quiz.answered = false; quiz.lastOk = false;
+    quiz.selfState = 'input'; quiz.openText = '';
+    quiz.streak = 0;
+    quiz.lives = (kind === 'full' && quiz.livesMode) ? QUIZ_LIVES : 0;
+    quiz.hidden = []; quiz.fiftyUsed = false;
+    quiz.wrong = []; quiz.topicAcc = {};
+    quiz.elapsed = 0; quiz.doneReason = ''; quiz.newRecord = false;
+    startQuizTimer();
+    renderQuiz();
+    var card = $('quizCard');
+    if (card) card.scrollIntoView({ behavior: motionOk() ? 'smooth' : 'auto', block: 'start' });
+  }
+  function quizReset() {
+    stopQuizTimer();
+    quiz.screen = 'intro';
+    renderQuiz();
+  }
+
+  /* п.103: мягкий таймер — просто показывает прошедшее время, без отсчёта */
+  function fmtTime(sec) { return pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60); }
+  function startQuizTimer() {
+    stopQuizTimer();
+    quiz.startAt = Date.now();
+    quiz.timerInt = setInterval(function () {
+      quiz.elapsed = Math.floor((Date.now() - quiz.startAt) / 1000);
+      var el = document.getElementById('quizTimer');
+      if (el) el.textContent = fmtTime(quiz.elapsed);
+    }, 1000);
+  }
+  function stopQuizTimer() {
+    if (quiz.timerInt) { clearInterval(quiz.timerInt); quiz.timerInt = null; }
+    /* стартовое время считаем только от валидного startAt — иначе
+       сюда попадает время от начала эпохи (startAt = 0) */
+    if (quiz.startAt) quiz.elapsed = Math.max(0, Math.floor((Date.now() - quiz.startAt) / 1000));
+  }
+
+  /* п.113: звуки верно/неверно — те же мягкие осцилляторы, что у лаборатории,
+     но со своим переключателем (по умолчанию выключены) */
+  function quizTone(ok) {
+    if (!quizStore.settings.sound) return;
+    if (ok) { playTone(740, 0.09, 0.05, 0, true); playTone(988, 0.12, 0.05, 0.09, true); }
+    else playTone(196, 0.22, 0.05, 0, true);
+  }
+
+  function correctText(q) {
+    return (q.options && typeof q.correct === 'number') ? q.options[q.correct] : q.sample;
+  }
+  function isGraded() { return quiz.answered; }
+  function currentQuestion() { return quiz.run[quiz.i]; }
+
+  function grade(ok) {
+    var q = currentQuestion();
+    quiz.asked++;
+    quiz.answered = true;
+    quiz.lastOk = ok;
+    if (ok) { quiz.score++; quiz.streak++; }
+    else {
+      quiz.streak = 0;
+      quiz.wrong.push(q);
+      if (quiz.lives) quiz.lives--;
+    }
+    if (q.m) {
+      var acc = quiz.topicAcc[q.m] || (quiz.topicAcc[q.m] = { ok: 0, n: 0 });
+      acc.n++; if (ok) acc.ok++;
+    }
+    quizTone(ok);
+    /* п.104: жизни кончились — тест заканчивается с результатом до этой ошибки */
+    if (!ok && quiz.lives === 0 && quiz.livesMode) { finishQuiz('lives'); return; }
+    renderQuiz();
   }
   function quizChoose(idx) {
-    if (quiz.answered || quiz.done) return;
-    var q = QUESTIONS[quiz.i];
-    if (idx < 0 || idx >= q.options.length) return;
-    quiz.picked = idx; quiz.answered = true;
-    if (idx === q.correct) quiz.score++;
+    if (quiz.answered || quiz.screen !== 'run') return;
+    var q = currentQuestion();
+    if (!q.options || idx < 0 || idx >= q.options.length) return;
+    quiz.picked = idx;
+    grade(idx === q.correct);
+  }
+  function quizSelf(ok) {
+    if (quiz.selfState !== 'reveal') return;
+    quiz.selfState = 'graded';
+    grade(ok);
+  }
+  function quizOpenCheck() {
+    if (quiz.selfState !== 'input') return;
+    var ta = document.getElementById('quizOpenText');
+    var val = ta ? ta.value.trim() : quiz.openText;
+    if (!val) { showToast('Сначала напиши свой ответ.', 'error'); return; }
+    quiz.openText = val;
+    quiz.selfState = 'reveal';
     renderQuiz();
   }
   function quizNext() {
-    if (!quiz.answered || quiz.done) return;
-    if (quiz.i < QUESTIONS.length - 1) { quiz.i++; quiz.answered = false; quiz.picked = -1; renderQuiz(); }
-    else {
-      quiz.done = true;
-      if (quiz.score > state.quizBest) { state.quizBest = quiz.score; saveProgress(); }
+    if (!quiz.answered || quiz.screen !== 'run') return;
+    if (quiz.i < quiz.run.length - 1) {
+      quiz.i++;
+      quiz.answered = false; quiz.picked = -1;
+      quiz.selfState = 'input'; quiz.openText = '';
+      quiz.hidden = []; quiz.fiftyUsed = false;
       renderQuiz();
+    } else finishQuiz('done');
+  }
+  /* п.112: пропуск — без балла, вопрос возвращается в конце */
+  function quizSkip() {
+    if (quiz.answered || quiz.screen !== 'run') return;
+    if (quiz.i >= quiz.run.length - 1) return;
+    var q = quiz.run.splice(quiz.i, 1)[0];
+    quiz.run.push(q);
+    renderQuiz();
+  }
+  /* п.111: 50/50 — прячет два неверных варианта, один раз на вопрос */
+  function quizFifty() {
+    if (quiz.fiftyUsed || quiz.answered) return;
+    var q = currentQuestion();
+    if (!q.options) return;
+    var wrongs = [];
+    for (var i = 0; i < q.options.length; i++) if (i !== q.correct) wrongs.push(i);
+    if (wrongs.length < 2) return;
+    shuffleQ(wrongs);
+    var kill = Math.max(1, Math.min(2, q.options.length - 2));
+    quiz.hidden = wrongs.slice(0, kill);
+    quiz.fiftyUsed = true;
+    renderQuiz();
+  }
+
+  function addMistake(q) {
+    for (var i = 0; i < quizStore.mistakes.length; i++) {
+      if (quizStore.mistakes[i].q === q.q) { quizStore.mistakes[i] = q; return; }
+    }
+    quizStore.mistakes.push(q);
+  }
+
+  function finishQuiz(reason) {
+    stopQuizTimer();
+    quiz.doneReason = reason;
+    quiz.screen = 'done';
+    var id = quizTestId();
+    var pct = quiz.asked ? Math.round(quiz.score / quiz.asked * 100) : 0;
+    quiz.pct = pct;
+    /* пп. 108–109: рекорд и история по каждому тесту */
+    quiz.newRecord = quiz.asked > 0 && pct > (quizStore.records[id] || 0);
+    if (quiz.asked > 0) {
+      quizStore.records[id] = Math.max(pct, quizStore.records[id] || 0);
+      var h = quizStore.history[id] || (quizStore.history[id] = []);
+      h.push(pct);
+      if (h.length > QUIZ_MAX_HISTORY) h.shift();
+    }
+    /* п.120: накопленная точность по темам */
+    for (var m in quiz.topicAcc) {
+      var acc = quiz.topicAcc[m], st = quizStore.topicStats[m] || (quizStore.topicStats[m] = { ok: 0, n: 0 });
+      st.ok += acc.ok; st.n += acc.n;
+    }
+    /* пп. 107, 110: копим ошибки; в тренировке ошибок остаются только не закрытые сейчас */
+    if (quiz.kind === 'mistakes') quizStore.mistakes = quiz.wrong.slice(0, QUIZ_MAX_MISTAKES);
+    else if (quiz.wrong.length) {
+      quiz.wrong.forEach(addMistake);
+      if (quizStore.mistakes.length > QUIZ_MAX_MISTAKES) quizStore.mistakes = quizStore.mistakes.slice(-QUIZ_MAX_MISTAKES);
+    }
+    /* п.117: отметка «пятёрка дня» */
+    if (quiz.kind === 'daily') quizStore.daily = { date: todayISO(), score: quiz.score, total: quiz.asked };
+    saveQuizStore();
+    renderQuiz();
+    /* п.114: конфетти за идеальный результат */
+    if (pct === 100 && quiz.asked >= 5 && motionOk()) confetti();
+  }
+
+  /* п.109: маленький SVG-график последних результатов этого теста */
+  function quizChartSvg(id) {
+    var h = quizStore.history[id] || [];
+    if (!h.length) return '';
+    var w = 280, ht = 76, pad = 10;
+    var pts = h.slice(-QUIZ_MAX_HISTORY);
+    var step = pts.length > 1 ? (w - pad * 2) / (pts.length - 1) : 0;
+    var xy = pts.map(function (p, i) {
+      return [pad + step * i, ht - pad - (ht - pad * 2) * p / 100];
+    });
+    var line = xy.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    var dots = xy.map(function (p) {
+      return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="var(--mint)"/>';
+    }).join('');
+    var midY = (ht - pad - (ht - pad * 2) / 2).toFixed(1);
+    return '<svg class="quiz-chart" viewBox="0 0 ' + w + ' ' + ht + '" role="img" aria-label="График последних результатов">' +
+      '<line x1="' + pad + '" y1="' + midY + '" x2="' + (w - pad) + '" y2="' + midY + '" stroke="var(--line)" stroke-dasharray="3 4"/>' +
+      '<polyline points="' + line + '" fill="none" stroke="var(--mint)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      dots + '</svg>';
+  }
+  function chartWrap(id, caption) {
+    var svg = quizChartSvg(id);
+    if (!svg) return '';
+    return '<div class="quiz-chart-wrap">' + svg + '<span class="quiz-chart-cap">' + esc(caption) + '</span></div>';
+  }
+
+  /* п.114: лёгкие CSS-частицы без библиотек, ~40 штук, ~1.5с */
+  var CONFETTI_COLORS = ['#7aa5f8', '#a78bfa', '#fbbf24', '#fb7185', '#7cf29b'];
+  function confetti() {
+    var host = $('quizCard');
+    if (!host) return;
+    var box = document.createElement('div');
+    box.className = 'quiz-confetti';
+    for (var i = 0; i < 40; i++) {
+      var p = document.createElement('i');
+      p.style.left = (Math.random() * 100).toFixed(1) + '%';
+      p.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+      p.style.animationDelay = (Math.random() * 1.1).toFixed(2) + 's';
+      p.style.animationDuration = (1.3 + Math.random() * 0.8).toFixed(2) + 's';
+      p.style.setProperty('--cx', Math.round(Math.random() * 80 - 40) + 'px');
+      p.style.setProperty('--rot', Math.round(Math.random() * 540 - 270) + 'deg');
+      box.appendChild(p);
+    }
+    host.appendChild(box);
+    setTimeout(function () { box.remove(); }, 3600);
+  }
+
+  /* п.106: ссылка на связанный урок в разборе */
+  function lessonLinkHtml(q) {
+    if (!q.lesson || !LESSON_TITLES[q.lesson]) return '';
+    return '<button type="button" class="quiz-lesson" data-qa="lesson" data-lesson="' + q.lesson + '">' +
+      'Повторить урок: ' + esc(LESSON_TITLES[q.lesson]) + ' →</button>';
+  }
+  function openLinkedLesson(id) {
+    if (window.__bioOpenLesson) window.__bioOpenLesson(id);
+    else {
+      var c = document.getElementById('course');
+      if (c) c.scrollIntoView({ behavior: motionOk() ? 'smooth' : 'auto', block: 'start' });
     }
   }
-  function quizReset() { quiz = { i: 0, score: 0, answered: false, picked: -1, done: false }; renderQuiz(); }
+
+  function heartsHtml() {
+    var s = '';
+    for (var i = 0; i < QUIZ_LIVES; i++) s += '<span class="heart' + (i < quiz.lives ? '' : ' is-lost') + '" aria-hidden="true">♥</span>';
+    return '<span class="quiz-hearts" role="img" aria-label="Жизни: ' + quiz.lives + ' из ' + QUIZ_LIVES + '">' + s + '</span>';
+  }
+
+  function renderQuiz() {
+    var host = $('quizCard');
+    if (!host) return;
+    if (quiz.screen === 'run') renderQuizRun(host);
+    else if (quiz.screen === 'done') renderQuizDone(host);
+    else renderQuizIntro(host);
+  }
+
+  /* ---------- стартовый экран: режим, темы, рекорд, график, «пятёрка дня», тренировка ошибок ---------- */
+  function renderQuizIntro(host) {
+    var tid = quiz.topic ? 'topic-' + quiz.topic : 'full';
+    var rec = quizStore.records[tid] || 0;
+    var run = buildRun('full', quiz.topic);
+    var dailyDone = quizStore.daily && quizStore.daily.date === todayISO();
+    var mistakesN = quizStore.mistakes.length;
+    var chips = ['<button type="button" class="filter-chip' + (quiz.topic === 0 ? ' is-on' : '') + '" data-qa="topic" data-topic="0">Все темы <i>' + BANK.length + '</i></button>'];
+    for (var m = 1; m <= 5; m++) {
+      var n = BANK.filter(function (q) { return q.m === m; }).length;
+      if (!n) continue;
+      chips.push('<button type="button" class="filter-chip' + (quiz.topic === m ? ' is-on' : '') + '" data-qa="topic" data-topic="' + m + '">' +
+        esc(TOPIC_NAMES[m]) + ' <i>' + n + '</i></button>');
+    }
+    host.innerHTML =
+      '<div class="quiz-intro">' +
+      '<div class="quiz-settings" role="group" aria-label="Настройки теста">' +
+        '<button type="button" class="quiz-set-chip' + (quizStore.settings.timer ? ' is-on' : '') + '" data-qa="timer" aria-pressed="' + quizStore.settings.timer + '">⏱ Время: ' + (quizStore.settings.timer ? 'вкл' : 'выкл') + '</button>' +
+        '<button type="button" class="quiz-set-chip' + (quizStore.settings.sound ? ' is-on' : '') + '" data-qa="sound" aria-pressed="' + quizStore.settings.sound + '">♪ Звуки: ' + (quizStore.settings.sound ? 'вкл' : 'выкл') + '</button>' +
+      '</div>' +
+      /* п.104: переключатель режима перед стартом */
+      '<div class="quiz-modes" role="radiogroup" aria-label="Режим теста">' +
+        '<button type="button" class="quiz-mode' + (!quiz.livesMode ? ' is-on' : '') + '" data-qa="mode-normal" role="radio" aria-checked="' + !quiz.livesMode + '"><b>Обычный режим</b><span>Спокойно пройти все вопросы</span></button>' +
+        '<button type="button" class="quiz-mode' + (quiz.livesMode ? ' is-on' : '') + '" data-qa="mode-lives" role="radio" aria-checked="' + !!quiz.livesMode + '"><b>Без ошибок</b><span>' + QUIZ_LIVES + ' жизни · ошибка отнимает жизнь</span></button>' +
+      '</div>' +
+      /* п.116: фильтр вопросов по темам */
+      '<div class="topic-chips" role="group" aria-label="Темы">' + chips.join('') + '</div>' +
+      /* пп. 108–109: рекорд и график этого теста */
+      '<div class="quiz-meta">' +
+        '<span class="quiz-best">' + (rec ? '🏆 Рекорд: ' + rec + '%' : '🏆 Рекорда пока нет') + '</span>' +
+        '<span class="quiz-best">' + run.length + ' вопросов</span>' +
+      '</div>' +
+      chartWrap(tid, 'Последние результаты') +
+      '<div class="quiz-start"><button type="button" class="btn btn-primary" data-qa="start-full">Начать тест</button></div>' +
+      /* пп. 117, 110: «пятёрка дня» и тренировка ошибок */
+      '<div class="quiz-extras">' +
+        '<div class="quiz-extra"><b>Пятёрка дня</b><span>' +
+          (dailyDone ? 'Сегодня пройдена: ' + quizStore.daily.score + ' из ' + quizStore.daily.total : '5 вопросов дня — одинаковые для всех сегодня') +
+        '</span><button type="button" class="btn btn-ghost btn-small" data-qa="start-daily"' + (dailyDone ? ' disabled' : '') + '>Пройти пятёрку</button></div>' +
+        '<div class="quiz-extra"><b>Тренировка ошибок</b><span>' +
+          (mistakesN ? 'Собрано ошибок: ' + mistakesN : 'Ошибок пока нет — пройди тест') +
+        '</span><button type="button" class="btn btn-ghost btn-small" data-qa="start-mistakes"' + (mistakesN ? '' : ' disabled') + '>Повторить ошибки</button></div>' +
+      '</div>' +
+      '</div>';
+  }
+
+  /* ---------- вопрос ---------- */
+  function renderQuizRun(host) {
+    var q = currentQuestion();
+    if (!q) { quizReset(); return; }
+    var totalQ = quiz.run.length;
+    var isChoice = !!(q.options && typeof q.correct === 'number');
+    var graded = isGraded();
+    var barPct = Math.min(100, quiz.asked / totalQ * 100);
+    var top =
+      '<div class="quiz-top">' +
+        '<span class="quiz-step">Вопрос ' + (quiz.i + 1) + ' из ' + totalQ + '</span>' +
+        '<span class="quiz-tools">' +
+          (quizStore.settings.timer ? '<span class="quiz-timer" id="quizTimer" role="timer" aria-label="Прошло времени">' + fmtTime(quiz.elapsed) + '</span>' : '') +
+          (quiz.streak >= 2 ? '<span class="quiz-streak is-pop">🔥 ' + quiz.streak + ' подряд</span>' : '') +
+          (quiz.lives ? heartsHtml() : '') +
+          '<button type="button" class="quiz-snd' + (quizStore.settings.sound ? ' is-on' : '') + '" data-qa="sound" aria-pressed="' + quizStore.settings.sound + '" title="Звуки ответов" aria-label="Звуки ответов">♪</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="quiz-bar"><i style="width:' + barPct.toFixed(1) + '%"></i></div>';
+    var opts = '';
+    if (isChoice) {
+      opts = '<div class="quiz-options">' + q.options.map(function (opt, idx) {
+        var cls = 'quiz-opt', dis = '';
+        if (graded) {
+          if (idx === q.correct) cls += ' is-correct';
+          else if (idx === quiz.picked) cls += ' is-wrong';
+          else cls += ' is-dim';
+          dis = ' disabled';
+        } else if (quiz.hidden.indexOf(idx) >= 0) { cls += ' is-dim'; dis = ' disabled'; }
+        return '<button type="button" class="' + cls + '" data-index="' + idx + '"' + dis + '>' +
+          '<span class="opt-key">' + LETTERS[idx] + '</span><span>' + esc(opt) + '</span></button>';
+      }).join('') + '</div>';
+    } else {
+      /* п.119: открытый вопрос с самопроверкой */
+      if (quiz.selfState === 'input') {
+        opts = '<div class="quiz-open">' +
+          '<textarea id="quizOpenText" rows="2" placeholder="Напиши короткий ответ" aria-label="Свой ответ">' + esc(quiz.openText) + '</textarea>' +
+          '<div class="quiz-actions"><button type="button" class="btn btn-primary btn-small" data-qa="check-open">Сравнить с образцом</button></div>' +
+          '</div>';
+      } else {
+        opts = '<div class="quiz-open is-revealed">' +
+          '<div class="quiz-open-sample"><b>Твой ответ:</b>' + esc(quiz.openText) + '</div>' +
+          '<div class="quiz-open-sample is-sample"><b>Образец:</b>' + esc(q.sample) + '</div>' +
+          (quiz.selfState === 'reveal'
+            ? '<div class="quiz-self"><span>Сам оцени свой ответ:</span>' +
+              '<button type="button" class="btn btn-primary btn-small" data-qa="self-yes">Мой ответ верен</button>' +
+              '<button type="button" class="btn btn-ghost btn-small" data-qa="self-no">Мой ответ нет</button></div>'
+            : '') +
+          '</div>';
+      }
+    }
+    var tail = graded
+      ? explainHtml(q, quiz.lastOk) +
+        '<div class="quiz-actions"><button type="button" class="btn btn-primary btn-small" data-qa="next">' +
+        (quiz.i === totalQ - 1 ? 'Показать результат' : 'Следующий вопрос →') + '</button></div>'
+      : '<div class="quiz-tools-row">' +
+        (isChoice && !quiz.fiftyUsed ? '<button type="button" class="btn btn-ghost btn-small" data-qa="fifty">50/50</button>' : '') +
+        (quiz.i < totalQ - 1 ? '<button type="button" class="btn btn-ghost btn-small" data-qa="skip">Пропустить →</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-small quiz-exit" data-qa="exit">Выйти</button>' +
+        '</div>';
+    host.innerHTML = '<div class="quiz-run">' + top +
+      '<h3 class="quiz-q">' + esc(q.q) + '</h3>' +
+      (q.svg || '') + opts + tail + '</div>';
+  }
+
+  function explainHtml(q, ok) {
+    return '<div class="quiz-explain ' + (ok ? 'is-ok' : 'is-bad') + '"><div>' +
+      '<b>' + (ok ? 'Верно!' : 'Правильный ответ: ' + esc(correctText(q))) + '</b>' +
+      esc(q.explain) + lessonLinkHtml(q) + '</div></div>';
+  }
+
+  /* ---------- результат ---------- */
+  function renderQuizDone(host) {
+    var id = quizTestId();
+    var pct = quiz.pct, title, text;
+    if (quiz.doneReason === 'lives') {
+      title = 'Жизни кончились';
+      text = 'Ноль сердечек — тест завершён. Результат до ошибки сохранён: закрой ошибки в «Тренировке ошибок» и возвращайся.';
+    } else if (pct === 100) { title = 'Идеальный результат!'; text = 'Все вопросы закрыты — так держать! Попробуй «Пятёрку дня» завтра или помоги другу разобраться.'; }
+    else if (pct >= 80) { title = 'Отличный результат!'; text = 'Ты уверенно разбираешься в теме. Осталось добить ошибки — и будет 100%.'; }
+    else if (pct >= 50) { title = 'Крепкая база'; text = 'Основное ты усвоил. Разбери ошибки ниже и пройди тест ещё раз — результат будет выше.'; }
+    else { title = 'Начало положено'; text = 'Не беда! Разбери ошибки ниже, повтори уроки по ссылкам — и возвращайся за реваншем.'; }
+    host.innerHTML =
+      '<div class="quiz-result">' +
+      '<div class="score-ring" style="--score:' + pct + '"><div class="score-num">' + quiz.score + '/' + quiz.asked + '<small>правильных</small></div></div>' +
+      '<h3>' + title + '</h3><p>' + esc(text) + '</p>' +
+      '<div class="quiz-meta" style="justify-content:center">' +
+        '<span class="quiz-best">' + esc(testTitle(quiz.kind)) + '</span>' +
+        (quiz.newRecord ? '<span class="quiz-best is-record">🏆 Новый личный рекорд!</span>' : '<span class="quiz-best">Рекорд: ' + (quizStore.records[id] || pct) + '%</span>') +
+        (quizStore.settings.timer ? '<span class="quiz-best">Время: ' + fmtTime(quiz.elapsed) + '</span>' : '') +
+      '</div>' +
+      '<div class="result-actions">' +
+        '<button type="button" class="btn btn-primary btn-small" data-qa="retry">Пройти ещё раз</button>' +
+        /* п.115: шеринг результата текстом */
+        '<button type="button" class="btn btn-ghost btn-small" data-qa="share">Поделиться результатом</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" data-qa="home">К настройкам теста</button>' +
+      '</div>' +
+      chartWrap(id, 'Результаты этого теста') +
+      reviewHtml() +
+      weakTopicsHtml() +
+      '</div>';
+  }
+
+  /* п.107: повтор ошибок в конце теста */
+  function reviewHtml() {
+    if (!quiz.wrong.length) return '';
+    return '<div class="quiz-review"><b>Разберём ошибки (' + quiz.wrong.length + ')</b>' +
+      quiz.wrong.map(function (q, i) {
+        return '<div class="qr-item"><span class="qr-num">' + (i + 1) + '</span><div>' +
+          '<b>' + esc(q.q) + '</b>' +
+          (q.svg || '') +
+          '<span class="qr-ok">Верный ответ: ' + esc(correctText(q)) + '</span>' +
+          '<span class="qr-explain">' + esc(q.explain) + '</span>' +
+          lessonLinkHtml(q) +
+          '</div></div>';
+      }).join('') + '</div>';
+  }
+
+  /* п.120: темы, где стоит повторить */
+  function weakTopicsHtml() {
+    var rows = [];
+    for (var key in quizStore.topicStats) {
+      var st = quizStore.topicStats[key];
+      if (st && st.n) rows.push({ name: TOPIC_NAMES[key] || ('Тема ' + key), pct: Math.round(st.ok / st.n * 100) });
+    }
+    if (!rows.length) return '';
+    rows.sort(function (a, b) { return a.pct - b.pct; });
+    var weak = rows.filter(function (r) { return r.pct < 80; });
+    if (!weak.length) return '';
+    return '<div class="quiz-weak"><b>Темы, где стоит повторить</b>' +
+      weak.map(function (r) {
+        return '<div class="weak-row"><span class="weak-name">' + esc(r.name) + '</span>' +
+          '<span class="weak-bar"><i style="width:' + r.pct + '%"></i></span>' +
+          '<span class="weak-pct">' + r.pct + '%</span></div>';
+      }).join('') + '</div>';
+  }
+
+  /* п.115: текст результата через navigator.share или буфер обмена */
+  function shareResult() {
+    var text = 'Я набрал ' + quiz.pct + '% в тесте БиоЛаб!';
+    if (navigator.share) {
+      var p = navigator.share({ text: text });
+      if (p && p.catch) p.catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        function () { showToast('Скопировано: ' + text, 'success'); },
+        function () { showToast('Не удалось скопировать результат.', 'error'); }
+      );
+    } else showToast('Браузер не поддерживает шеринг.', 'error');
+  }
+
+  function toggleTimer() {
+    quizStore.settings.timer = !quizStore.settings.timer;
+    saveQuizStore();
+    renderQuiz();
+  }
+  function toggleSound() {
+    quizStore.settings.sound = !quizStore.settings.sound;
+    saveQuizStore();
+    showToast(quizStore.settings.sound ? 'Звуки ответов включены' : 'Звуки ответов выключены');
+    renderQuiz();
+  }
+
 
   /* ---------- п.78/81: тест «найди структуру на теле» (с категориями) ---------- */
   var QUIZ_CATS = [
@@ -1235,6 +1692,7 @@
   /* ---------- запуск ---------- */
   function init() {
     loadProgress();
+    loadQuizStore();
     loadStructData();
     renderTabs();
     renderFacts();
@@ -1823,12 +2281,32 @@
       if (document.visibilityState === 'hidden') saveCam();
     });
 
-    /* тест: делегирование */
+    /* тест: делегирование (вопросы, настройки и режимы — через data-qa) */
     $('quizCard').addEventListener('click', function (e) {
       var opt = e.target.closest('.quiz-opt');
       if (opt && !opt.disabled) { quizChoose(Number(opt.getAttribute('data-index'))); return; }
-      if (e.target.closest('#quizNext')) { quizNext(); return; }
-      if (e.target.closest('#quizRetry')) { quizReset(); return; }
+      var act = e.target.closest('[data-qa]');
+      if (!act || act.disabled) return;
+      var qa = act.getAttribute('data-qa');
+      if (qa === 'lesson') openLinkedLesson(act.getAttribute('data-lesson'));
+      else if (qa === 'next') quizNext();
+      else if (qa === 'skip') quizSkip();
+      else if (qa === 'exit') quizReset();
+      else if (qa === 'fifty') quizFifty();
+      else if (qa === 'check-open') quizOpenCheck();
+      else if (qa === 'self-yes') quizSelf(true);
+      else if (qa === 'self-no') quizSelf(false);
+      else if (qa === 'start-full') startQuiz('full');
+      else if (qa === 'start-daily') startQuiz('daily');
+      else if (qa === 'start-mistakes') startQuiz('mistakes');
+      else if (qa === 'mode-normal') { quiz.livesMode = false; renderQuiz(); }
+      else if (qa === 'mode-lives') { quiz.livesMode = true; renderQuiz(); }
+      else if (qa === 'topic') { quiz.topic = Number(act.getAttribute('data-topic')) || 0; renderQuiz(); }
+      else if (qa === 'timer') toggleTimer();
+      else if (qa === 'sound') toggleSound();
+      else if (qa === 'retry') startQuiz(quiz.kind);
+      else if (qa === 'share') shareResult();
+      else if (qa === 'home') quizReset();
     });
 
     renderModelHeader();
