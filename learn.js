@@ -784,6 +784,22 @@
   window.__bioOpenLesson = openLesson;
   window.__bioOpenLevel = openLevel;
   window.__bioFocusGlossary = focusGlossary;
+  window.__bioOpenModel = openModel;
+  window.__bioToast = toast;
+
+  /* волна 8, п.134: «Мои факты» пополняются из раздела «Факты» — общий мост */
+  window.__bioSavedFacts = {
+    add: function (id, title, text) {
+      if (learn.facts.some(function (f) { return f.id === id; })) return false;
+      learn.facts.push({ id: id, title: title, text: text });
+      saveLearn();
+      renderSavedFacts();
+      return true;
+    },
+    has: function (id) {
+      return learn.facts.some(function (f) { return f.id === id; });
+    }
+  };
 
   function openModel(modelId, partId) {
     var tab = document.querySelector('.model-tab[data-model="' + modelId + '"]');
@@ -1536,7 +1552,7 @@
     if (!host) return;
     if (!learn.facts.length) { host.hidden = true; host.innerHTML = ''; return; }
     host.hidden = false;
-    host.innerHTML = '<div class="sf-head"><b>Мои факты</b><span>Сохранено из уроков: ' + learn.facts.length + '</span></div>' +
+    host.innerHTML = '<div class="sf-head"><b>Мои факты</b><span>Сохранено из уроков и раздела: ' + learn.facts.length + '</span></div>' +
       '<div class="sf-grid">' + learn.facts.map(function (f) {
         return '<article class="sf-card"><div class="sf-top"><span>' + esc(f.title) + '</span>' +
           '<button type="button" class="sf-del" data-fid="' + esc(f.id) + '" aria-label="Удалить факт">×</button></div>' +

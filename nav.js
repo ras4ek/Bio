@@ -323,6 +323,14 @@
     (animals.records || []).forEach(function (r) {
       searchIndex.push({ type: 'Животные', title: r.title || r.name || '', sub: 'Рекорд · ' + (r.value || ''), text: r.text || '' });
     });
+    /* волна 8: каталог видов — поиск находит животное и открывает его карточку */
+    (animals.species || []).forEach(function (s) {
+      searchIndex.push({
+        type: 'Животные', title: s.name, sub: 'Каталог · ' + (s.group || ''),
+        text: (s.desc || '') + ' ' + (s.facts || []).join(' '),
+        animal: s.name
+      });
+    });
   }
 
   function hl(text, q) {
@@ -453,6 +461,7 @@
       return;
     }
     if (item.lesson && window.__bioOpenLesson) { window.__bioOpenLesson(item.lesson); return; }
+    if (item.animal && window.__bioOpenAnimal) { window.__bioOpenAnimal(item.animal); return; }
     if (item.type === 'Термины' && window.__bioFocusGlossary) { window.__bioFocusGlossary(item.title); return; }
     if (item.type === 'Факты') { navigateEntry('facts'); return; }
     if (item.type === 'Животные') { navigateEntry('animals'); return; }

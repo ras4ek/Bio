@@ -1016,11 +1016,67 @@
   function renderFacts() {
     var host = $('factsGrid');
     host.innerHTML = FACTS.map(function (f, i) {
+      var saved = bioSavedFacts().has('fact:' + i);
       return '<article class="fact-card" style="--fc:' + f.color + '">' +
         '<span class="fact-num">' + (i < 9 ? '0' : '') + (i + 1) + '</span>' +
         '<span class="fact-emoji">' + ICONS[f.icon] + '</span>' +
-        '<h3>' + esc(f.title) + '</h3><p>' + esc(f.text) + '</p></article>';
+        '<h3>' + esc(f.title) + '</h3><p>' + esc(f.text) + '</p>' +
+        /* п.134: факт из раздела можно сохранить в «Мои факты» */
+        '<button type="button" class="fact-save" data-fact-save="' + i + '"' + (saved ? ' disabled' : '') + '>' +
+        (saved ? 'Сохранено ✓' : 'Сохранить в «Мои факты»') + '</button></article>';
     }).join('');
+  }
+  /* волна 8, п.133: факт дня — seed от даты, как термин дня (п.131) */
+  var FACT_DAY_KEY = 'biolab.factday.v1';
+  function factDayISO() {
+    /* подменяемая дата для проверки: {'day':'ГГГГ-ММ-ДД'} в localStorage */
+    try {
+      var d = JSON.parse(localStorage.getItem(FACT_DAY_KEY) || 'null');
+      if (d && typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day)) return d.day;
+    } catch (e) {}
+    var now = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return now.getFullYear() + '-' + p(now.getMonth() + 1) + '-' + p(now.getDate());
+  }
+  function renderFactDay() {
+    var host = $('factDay');
+    if (!host || !FACTS.length) return;
+    var day = factDayISO();
+    var h = 0;
+    for (var i = 0; i < day.length; i++) h = (h * 31 + day.charCodeAt(i)) % 99991;
+    var f = FACTS[h % FACTS.length];
+    var idx = FACTS.indexOf(f);
+    var saved = bioSavedFacts().has('fact:' + idx);
+    var RU_M = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    var dp = day.split('-');
+    var nice = (+dp[2]) + ' ' + (RU_M[(+dp[1]) - 1] || '');
+    host.innerHTML = '<article class="fact-day-card" style="--fc:' + f.color + '">' +
+      '<div class="fd-top"><span class="fd-kicker">Факт дня · ' + esc(nice) + '</span>' +
+      '<span class="fact-emoji">' + ICONS[f.icon] + '</span></div>' +
+      '<h3>' + esc(f.title) + '</h3><p>' + esc(f.text) + '</p>' +
+      '<button type="button" class="fact-save" data-fact-save="' + idx + '"' + (saved ? ' disabled' : '') + '>' +
+      (saved ? 'Сохранено ✓' : 'Сохранить в «Мои факты»') + '</button></article>';
+  }
+  function bioSavedFacts() { return window.__bioSavedFacts || { add: function () { return false; }, has: function () { return false; } }; }
+  function bindFactSaves() {
+    var host = $('facts');
+    if (!host) return;
+    host.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-fact-save]');
+      if (!btn || btn.disabled) return;
+      var i = Number(btn.getAttribute('data-fact-save'));
+      var f = FACTS[i];
+      if (!f) return;
+      if (bioSavedFacts().add('fact:' + i, f.title, f.text)) {
+        if (window.__bioToast) window.__bioToast('Факт сохранён в разделе «Факты»');
+      } else if (window.__bioToast) {
+        window.__bioToast('Этот факт уже в «Моих фактах»');
+      }
+      Array.prototype.forEach.call(document.querySelectorAll('[data-fact-save="' + i + '"]'), function (b) {
+        b.textContent = 'Сохранено ✓';
+        b.disabled = true;
+      });
+    });
   }
   /* волна 2: факты доступны поиску по сайту */
   window.__bioFacts = FACTS;
@@ -1695,7 +1751,9 @@
     loadQuizStore();
     loadStructData();
     renderTabs();
+    renderFactDay();
     renderFacts();
+    bindFactSaves();
     renderQuiz();
 
     updateHeroStats();
